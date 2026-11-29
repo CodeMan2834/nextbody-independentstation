@@ -12,7 +12,7 @@
     {
       "name": "settings",
       "label": "⚙️ 全站设置",
-      "description": "维护品牌 Logo、全站文字样式、GA4 和联系方式；保存后需等待网站部署。",
+      "description": "维护 Logo、导航和联系信息。字体、SEO 与营销追踪可按需展开。",
       "extension": "json",
       "format": "json",
       "create": false,
@@ -91,7 +91,83 @@
                   "max": 64,
                   "hint": "单位 px，范围 18–64。"
                 }
+              ],
+              "collapsed": true
+            },
+            {
+              "name": "tagline",
+              "label": "宣传短句",
+              "widget": "string",
+              "default": "See Your Body in a New Dimension"
+            },
+            {
+              "name": "contactEmail",
+              "label": "联系邮箱",
+              "widget": "string",
+              "default": "info@nexbodyfit.com",
+              "hint": "此邮箱同时用于官网展示、询盘发件和收件。修改前确认新邮箱可正常收信，并已获邮件服务授权发信。发布后提交一次测试询盘。",
+              "pattern": [
+                "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$",
+                "联系邮箱：格式不正确"
               ]
+            },
+            {
+              "name": "nav",
+              "label": "全站导航（页头和页脚）",
+              "widget": "list",
+              "summary": "{{label}} → {{href}}",
+              "fields": [
+                {
+                  "name": "label",
+                  "label": "名称",
+                  "widget": "string"
+                },
+                {
+                  "name": "href",
+                  "label": "链接",
+                  "widget": "string"
+                }
+              ],
+              "min": 1,
+              "hint": "全站统一的五个一级入口。Products 和 Solutions 根据链接自动显示二级菜单；请保留 /products 与 /solutions。"
+            },
+            {
+              "name": "headerCta",
+              "label": "页头咨询按钮",
+              "widget": "object",
+              "fields": [
+                {
+                  "name": "label",
+                  "label": "名称",
+                  "widget": "string"
+                },
+                {
+                  "name": "href",
+                  "label": "链接",
+                  "widget": "string"
+                }
+              ],
+              "collapsed": true
+            },
+            {
+              "name": "socialLinks",
+              "label": "社交媒体链接",
+              "widget": "list",
+              "summary": "{{label}}: {{href}}",
+              "fields": [
+                {
+                  "name": "label",
+                  "label": "平台名称",
+                  "widget": "string"
+                },
+                {
+                  "name": "href",
+                  "label": "链接",
+                  "widget": "string"
+                }
+              ],
+              "required": false,
+              "hint": "仅填写已确认归属的官方账号；留空则不展示。"
             },
             {
               "name": "typography",
@@ -315,7 +391,8 @@
                           "step": 10,
                           "hint": "以全站字号为基础按比例缩放；100% 为默认。"
                         }
-                      ]
+                      ],
+                      "collapsed": true
                     },
                     {
                       "name": "siteFooter",
@@ -344,7 +421,8 @@
                           "step": 10,
                           "hint": "以全站字号为基础按比例缩放；100% 为默认。"
                         }
-                      ]
+                      ],
+                      "collapsed": true
                     },
                     {
                       "name": "homeHero",
@@ -384,7 +462,8 @@
                           "step": 10,
                           "hint": "以全站字号为基础按比例缩放；100% 为默认。"
                         }
-                      ]
+                      ],
+                      "collapsed": true
                     },
                     {
                       "name": "homePillars",
@@ -424,7 +503,8 @@
                           "step": 10,
                           "hint": "以全站字号为基础按比例缩放；100% 为默认。"
                         }
-                      ]
+                      ],
+                      "collapsed": true
                     },
                     {
                       "name": "homeWorkflow",
@@ -464,7 +544,8 @@
                           "step": 10,
                           "hint": "以全站字号为基础按比例缩放；100% 为默认。"
                         }
-                      ]
+                      ],
+                      "collapsed": true
                     },
                     {
                       "name": "homeAssessment",
@@ -504,7 +585,8 @@
                           "step": 10,
                           "hint": "以全站字号为基础按比例缩放；100% 为默认。"
                         }
-                      ]
+                      ],
+                      "collapsed": true
                     },
                     {
                       "name": "homeFilm",
@@ -544,7 +626,8 @@
                           "step": 10,
                           "hint": "以全站字号为基础按比例缩放；100% 为默认。"
                         }
-                      ]
+                      ],
+                      "collapsed": true
                     },
                     {
                       "name": "homeProducts",
@@ -584,7 +667,8 @@
                           "step": 10,
                           "hint": "以全站字号为基础按比例缩放；100% 为默认。"
                         }
-                      ]
+                      ],
+                      "collapsed": true
                     },
                     {
                       "name": "homeCases",
@@ -624,7 +708,8 @@
                           "step": 10,
                           "hint": "以全站字号为基础按比例缩放；100% 为默认。"
                         }
-                      ]
+                      ],
+                      "collapsed": true
                     },
                     {
                       "name": "homeIndustries",
@@ -664,7 +749,8 @@
                           "step": 10,
                           "hint": "以全站字号为基础按比例缩放；100% 为默认。"
                         }
-                      ]
+                      ],
+                      "collapsed": true
                     },
                     {
                       "name": "homeServices",
@@ -704,7 +790,8 @@
                           "step": 10,
                           "hint": "以全站字号为基础按比例缩放；100% 为默认。"
                         }
-                      ]
+                      ],
+                      "collapsed": true
                     },
                     {
                       "name": "homeFaq",
@@ -744,7 +831,8 @@
                           "step": 10,
                           "hint": "以全站字号为基础按比例缩放；100% 为默认。"
                         }
-                      ]
+                      ],
+                      "collapsed": true
                     },
                     {
                       "name": "homeConsultation",
@@ -784,7 +872,8 @@
                           "step": 10,
                           "hint": "以全站字号为基础按比例缩放；100% 为默认。"
                         }
-                      ]
+                      ],
+                      "collapsed": true
                     },
                     {
                       "name": "homeFinal",
@@ -824,7 +913,8 @@
                           "step": 10,
                           "hint": "以全站字号为基础按比例缩放；100% 为默认。"
                         }
-                      ]
+                      ],
+                      "collapsed": true
                     },
                     {
                       "name": "productCatalog",
@@ -864,7 +954,8 @@
                           "step": 10,
                           "hint": "以全站字号为基础按比例缩放；100% 为默认。"
                         }
-                      ]
+                      ],
+                      "collapsed": true
                     },
                     {
                       "name": "productDetailHero",
@@ -904,7 +995,8 @@
                           "step": 10,
                           "hint": "以全站字号为基础按比例缩放；100% 为默认。"
                         }
-                      ]
+                      ],
+                      "collapsed": true
                     },
                     {
                       "name": "productDetailInfo",
@@ -944,7 +1036,8 @@
                           "step": 10,
                           "hint": "以全站字号为基础按比例缩放；100% 为默认。"
                         }
-                      ]
+                      ],
+                      "collapsed": true
                     },
                     {
                       "name": "productDetailStory",
@@ -984,7 +1077,8 @@
                           "step": 10,
                           "hint": "以全站字号为基础按比例缩放；100% 为默认。"
                         }
-                      ]
+                      ],
+                      "collapsed": true
                     },
                     {
                       "name": "productDetailCta",
@@ -1024,7 +1118,8 @@
                           "step": 10,
                           "hint": "以全站字号为基础按比例缩放；100% 为默认。"
                         }
-                      ]
+                      ],
+                      "collapsed": true
                     },
                     {
                       "name": "solutionsCatalog",
@@ -1064,7 +1159,9 @@
                           "step": 10,
                           "hint": "以全站字号为基础按比例缩放；100% 为默认。"
                         }
-                      ]
+                      ],
+                      "collapsed": true,
+                      "hint": "这里的标题大小同时影响解决方案目录的标题及六张方案卡片名称（例如 Fitness & Sports）。"
                     },
                     {
                       "name": "solutionDetail",
@@ -1104,7 +1201,8 @@
                           "step": 10,
                           "hint": "以全站字号为基础按比例缩放；100% 为默认。"
                         }
-                      ]
+                      ],
+                      "collapsed": true
                     },
                     {
                       "name": "aboutPage",
@@ -1144,7 +1242,8 @@
                           "step": 10,
                           "hint": "以全站字号为基础按比例缩放；100% 为默认。"
                         }
-                      ]
+                      ],
+                      "collapsed": true
                     },
                     {
                       "name": "blogCatalog",
@@ -1184,7 +1283,8 @@
                           "step": 10,
                           "hint": "以全站字号为基础按比例缩放；100% 为默认。"
                         }
-                      ]
+                      ],
+                      "collapsed": true
                     },
                     {
                       "name": "blogArticle",
@@ -1224,7 +1324,8 @@
                           "step": 10,
                           "hint": "以全站字号为基础按比例缩放；100% 为默认。"
                         }
-                      ]
+                      ],
+                      "collapsed": true
                     },
                     {
                       "name": "contact",
@@ -1264,7 +1365,8 @@
                           "step": 10,
                           "hint": "以全站字号为基础按比例缩放；100% 为默认。"
                         }
-                      ]
+                      ],
+                      "collapsed": true
                     },
                     {
                       "name": "success",
@@ -1304,7 +1406,8 @@
                           "step": 10,
                           "hint": "以全站字号为基础按比例缩放；100% 为默认。"
                         }
-                      ]
+                      ],
+                      "collapsed": true
                     },
                     {
                       "name": "legal",
@@ -1344,135 +1447,14 @@
                           "step": 10,
                           "hint": "以全站字号为基础按比例缩放；100% 为默认。"
                         }
-                      ]
+                      ],
+                      "collapsed": true
                     }
-                  ]
-                }
-              ]
-            },
-            {
-              "name": "googleAnalytics",
-              "label": "Google Analytics 4",
-              "widget": "object",
-              "fields": [
-                {
-                  "name": "enabled",
-                  "label": "启用可选 GA4 统计",
-                  "widget": "boolean",
-                  "default": true,
-                  "hint": "访客明确同意后才加载 Google 标签；后台与本地预览不参与 Google 统计。"
-                },
-                {
-                  "name": "measurementId",
-                  "label": "GA4 测量 ID",
-                  "widget": "string",
-                  "pattern": [
-                    "^G-[A-Z0-9]{5,20}$",
-                    "填写 G- 开头的 GA4 测量 ID"
                   ],
-                  "default": "G-MGHS9TX3JG",
-                  "hint": "数据发送到该 ID 对应的 Google Analytics 数据流。更改前先在 GA4 管理界面核对所属网站与公司账号。"
-                }
-              ]
-            },
-            {
-              "name": "metaPixel",
-              "label": "Meta Pixel（广告追踪）",
-              "widget": "object",
-              "fields": [
-                {
-                  "name": "enabled",
-                  "label": "启用 Meta 广告衡量",
-                  "widget": "boolean",
-                  "default": true,
-                  "hint": "启用后仍需访客在网站偏好设置中允许 Meta 广告衡量，Pixel 才会加载并发送事件。"
-                },
-                {
-                  "name": "pixelId",
-                  "label": "Meta Pixel 编号",
-                  "widget": "string",
-                  "pattern": [
-                    "^\\d{10,20}$",
-                    "填写 Meta Events Manager 中的数字 Pixel 编号"
-                  ],
-                  "default": "1252118917114493",
-                  "hint": "数据发送到此 Pixel 所属的 Meta Business 账户。修改后保存并等待网站部署。"
-                }
-              ]
-            },
-            {
-              "name": "tagline",
-              "label": "宣传短句",
-              "widget": "string",
-              "default": "See Your Body in a New Dimension"
-            },
-            {
-              "name": "contactEmail",
-              "label": "联系邮箱",
-              "widget": "string",
-              "default": "info@nexbodyfit.com",
-              "hint": "统一用于网站展示、询盘收件和询盘发件；邮箱须已开通，所属域名须在 Resend 验证。旧 EMAIL_TO / EMAIL_FROM 环境变量不再覆盖此配置。",
-              "pattern": [
-                "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$",
-                "联系邮箱：格式不正确"
-              ]
-            },
-            {
-              "name": "nav",
-              "label": "全站导航（页头和页脚）",
-              "widget": "list",
-              "summary": "{{label}} → {{href}}",
-              "fields": [
-                {
-                  "name": "label",
-                  "label": "名称",
-                  "widget": "string"
-                },
-                {
-                  "name": "href",
-                  "label": "链接",
-                  "widget": "string"
+                  "collapsed": true
                 }
               ],
-              "min": 1,
-              "hint": "全站统一的五个一级入口。Products 和 Solutions 根据链接自动显示二级菜单；请保留 /products 与 /solutions。"
-            },
-            {
-              "name": "socialLinks",
-              "label": "社交媒体链接",
-              "widget": "list",
-              "summary": "{{label}}: {{href}}",
-              "fields": [
-                {
-                  "name": "label",
-                  "label": "平台名称",
-                  "widget": "string"
-                },
-                {
-                  "name": "href",
-                  "label": "链接",
-                  "widget": "string"
-                }
-              ],
-              "required": false,
-              "hint": "仅填写已确认归属的官方账号；留空则不展示。"
-            },
-            {
-              "name": "headerCta",
-              "label": "页头咨询按钮",
-              "widget": "object",
-              "fields": [
-                {
-                  "name": "label",
-                  "label": "名称",
-                  "widget": "string"
-                },
-                {
-                  "name": "href",
-                  "label": "链接",
-                  "widget": "string"
-                }
-              ]
+              "collapsed": true
             },
             {
               "name": "seo",
@@ -1504,6 +1486,58 @@
                   ]
                 }
               ]
+            },
+            {
+              "name": "googleAnalytics",
+              "label": "GA4（网站统计）",
+              "widget": "object",
+              "fields": [
+                {
+                  "name": "enabled",
+                  "label": "启用可选 GA4 统计",
+                  "widget": "boolean",
+                  "default": true,
+                  "hint": "访客明确同意后才加载 Google 标签；后台与本地预览不参与 Google 统计。"
+                },
+                {
+                  "name": "measurementId",
+                  "label": "GA4 测量 ID",
+                  "widget": "string",
+                  "pattern": [
+                    "^G-[A-Z0-9]{5,20}$",
+                    "填写 G- 开头的 GA4 测量 ID"
+                  ],
+                  "default": "G-MGHS9TX3JG",
+                  "hint": "数据发送到该 ID 对应的 Google Analytics 数据流。更改前先在 GA4 管理界面核对所属网站与公司账号。"
+                }
+              ],
+              "collapsed": true
+            },
+            {
+              "name": "metaPixel",
+              "label": "Meta Pixel（广告追踪）",
+              "widget": "object",
+              "fields": [
+                {
+                  "name": "enabled",
+                  "label": "启用 Meta 广告衡量",
+                  "widget": "boolean",
+                  "default": true,
+                  "hint": "启用后仍需访客在网站偏好设置中允许 Meta 广告衡量，Pixel 才会加载并发送事件。"
+                },
+                {
+                  "name": "pixelId",
+                  "label": "Meta Pixel 编号",
+                  "widget": "string",
+                  "pattern": [
+                    "^\\d{10,20}$",
+                    "填写 Meta Events Manager 中的数字 Pixel 编号"
+                  ],
+                  "default": "1252118917114493",
+                  "hint": "数据发送到此 Pixel 所属的 Meta Business 账户。修改后保存并等待网站部署。"
+                }
+              ],
+              "collapsed": true
             }
           ]
         }
@@ -1531,51 +1565,12 @@
               "name": "products",
               "label": "产品列表",
               "widget": "list",
-              "summary": "{{name}} — {{tagline}}",
+              "summary": "{{fields.name}} · {{fields.slug}}",
               "fields": [
-                {
-                  "name": "slug",
-                  "label": "页面标识",
-                  "widget": "hidden",
-                  "hint": "系统标识决定页面地址，已有产品不要修改。"
-                },
-                {
-                  "name": "menuLabel",
-                  "label": "产品二级菜单名称",
-                  "widget": "string",
-                  "required": false,
-                  "hint": "例如 Nexbody X60；留空使用产品简称。"
-                },
-                {
-                  "name": "menuDescription",
-                  "label": "产品二级菜单说明",
-                  "widget": "string",
-                  "required": false,
-                  "hint": "例如 Body Composition Scanner；留空使用默认说明。"
-                },
                 {
                   "name": "name",
                   "label": "产品名称",
                   "widget": "string"
-                },
-                {
-                  "name": "shortName",
-                  "label": "产品简称",
-                  "widget": "string"
-                },
-                {
-                  "name": "category",
-                  "label": "产品类别",
-                  "widget": "string"
-                },
-                {
-                  "name": "priority",
-                  "label": "展示级别",
-                  "widget": "hidden",
-                  "options": [
-                    "flagship",
-                    "supporting"
-                  ]
                 },
                 {
                   "name": "tagline",
@@ -1588,32 +1583,15 @@
                   "widget": "text"
                 },
                 {
-                  "name": "image",
-                  "label": "产品卡片图片",
-                  "widget": "image"
-                },
-                {
                   "name": "heroImage",
                   "label": "产品页主图",
                   "widget": "image",
                   "hint": "使用原始产品图，避免上传带整页排版文字的宣传册截图。"
                 },
                 {
-                  "name": "workflowImage",
-                  "label": "F20 工作流程图片",
-                  "widget": "image",
-                  "required": false,
-                  "hint": "F20 产品页流程区配图，建议使用完整 16:9 场景图。"
-                },
-                {
-                  "name": "accent",
-                  "label": "主题色",
-                  "widget": "select",
-                  "options": [
-                    "blue",
-                    "gold",
-                    "cyan"
-                  ]
+                  "name": "image",
+                  "label": "产品卡片图片",
+                  "widget": "image"
                 },
                 {
                   "name": "facts",
@@ -1655,42 +1633,6 @@
                       "widget": "string"
                     }
                   ],
-                  "min": 1
-                },
-                {
-                  "name": "highlights",
-                  "label": "应用亮点",
-                  "widget": "list",
-                  "summary": "{{fields.entry}}",
-                  "field": {
-                    "name": "entry",
-                    "label": "亮点",
-                    "widget": "string"
-                  },
-                  "min": 1
-                },
-                {
-                  "name": "reports",
-                  "label": "报告类型",
-                  "widget": "list",
-                  "summary": "{{fields.entry}}",
-                  "field": {
-                    "name": "entry",
-                    "label": "报告名称",
-                    "widget": "string"
-                  },
-                  "min": 1
-                },
-                {
-                  "name": "industries",
-                  "label": "适用行业",
-                  "widget": "list",
-                  "summary": "{{fields.entry}}",
-                  "field": {
-                    "name": "entry",
-                    "label": "行业",
-                    "widget": "string"
-                  },
                   "min": 1
                 },
                 {
@@ -1755,7 +1697,100 @@
                       "required": false,
                       "hint": "配置了场景视频时必须填写封面图。"
                     }
+                  ],
+                  "collapsed": true
+                },
+                {
+                  "name": "slug",
+                  "label": "页面标识",
+                  "widget": "hidden",
+                  "hint": "系统标识决定页面地址，已有产品不要修改。"
+                },
+                {
+                  "name": "menuLabel",
+                  "label": "产品二级菜单名称",
+                  "widget": "string",
+                  "required": false,
+                  "hint": "例如 Nexbody X60；留空使用产品简称。"
+                },
+                {
+                  "name": "menuDescription",
+                  "label": "产品二级菜单说明",
+                  "widget": "string",
+                  "required": false,
+                  "hint": "例如 Body Composition Scanner；留空使用默认说明。"
+                },
+                {
+                  "name": "shortName",
+                  "label": "产品简称",
+                  "widget": "string"
+                },
+                {
+                  "name": "category",
+                  "label": "产品类别",
+                  "widget": "string"
+                },
+                {
+                  "name": "priority",
+                  "label": "展示级别",
+                  "widget": "hidden",
+                  "options": [
+                    "flagship",
+                    "supporting"
                   ]
+                },
+                {
+                  "name": "workflowImage",
+                  "label": "F20 工作流程图片",
+                  "widget": "image",
+                  "required": false,
+                  "hint": "F20 产品页流程区配图，建议使用完整 16:9 场景图。"
+                },
+                {
+                  "name": "accent",
+                  "label": "主题色",
+                  "widget": "select",
+                  "options": [
+                    "blue",
+                    "gold",
+                    "cyan"
+                  ]
+                },
+                {
+                  "name": "highlights",
+                  "label": "应用亮点",
+                  "widget": "list",
+                  "summary": "{{fields.entry}}",
+                  "field": {
+                    "name": "entry",
+                    "label": "亮点",
+                    "widget": "string"
+                  },
+                  "min": 1
+                },
+                {
+                  "name": "reports",
+                  "label": "报告类型",
+                  "widget": "list",
+                  "summary": "{{fields.entry}}",
+                  "field": {
+                    "name": "entry",
+                    "label": "报告名称",
+                    "widget": "string"
+                  },
+                  "min": 1
+                },
+                {
+                  "name": "industries",
+                  "label": "适用行业",
+                  "widget": "list",
+                  "summary": "{{fields.entry}}",
+                  "field": {
+                    "name": "entry",
+                    "label": "行业",
+                    "widget": "string"
+                  },
+                  "min": 1
                 },
                 {
                   "name": "seo",
@@ -1793,7 +1828,8 @@
               "allow_delete": false,
               "min": 3,
               "max": 3,
-              "hint": "维护既有三款产品，可拖动排序。新增/移除产品或修改地址需开发人员处理。"
+              "hint": "维护既有三款产品，可拖动排序。新增/移除产品或修改地址需开发人员处理。",
+              "allow_remove": false
             }
           ]
         }
@@ -1985,8 +2021,8 @@
                   "label": "首屏轮播媒体",
                   "widget": "list",
                   "min": 1,
-                  "hint": "建议配置 3 条；少于 3 条时按实际数量展示，只有 1 条时不自动切换。图片会自动应用缓慢拉近效果。",
-                  "summary": "{{fields.type}} · {{fields.alt}}",
+                  "hint": "列表从上到下是播放顺序。视频（video）需配封面，图片（image）无需封面。建议 3 条，少于 3 条时按实际数量播放。",
+                  "summary": "{{fields.type}} · {{fields.alt}} · 封面：{{fields.poster}}",
                   "fields": [
                     {
                       "name": "type",
@@ -2032,7 +2068,8 @@
                       "hint": "例如 6500 表示 6.5 秒后切换。",
                       "max": 60000
                     }
-                  ]
+                  ],
+                  "label_singular": "轮播素材"
                 },
                 {
                   "name": "primaryCta",
@@ -2049,7 +2086,8 @@
                       "label": "链接",
                       "widget": "string"
                     }
-                  ]
+                  ],
+                  "collapsed": true
                 },
                 {
                   "name": "secondaryCta",
@@ -2066,7 +2104,8 @@
                       "label": "链接",
                       "widget": "string"
                     }
-                  ]
+                  ],
+                  "collapsed": true
                 },
                 {
                   "name": "statusItems",
@@ -2084,7 +2123,8 @@
                   "label": "向下浏览文字",
                   "widget": "string"
                 }
-              ]
+              ],
+              "collapsed": true
             },
             {
               "name": "valuePillars",
@@ -2129,7 +2169,8 @@
                   ],
                   "min": 1
                 }
-              ]
+              ],
+              "collapsed": true
             },
             {
               "name": "workflow",
@@ -2199,7 +2240,8 @@
                   "label": "媒体标注",
                   "widget": "string"
                 }
-              ]
+              ],
+              "collapsed": true
             },
             {
               "name": "assessment",
@@ -2259,7 +2301,8 @@
                     "quote"
                   ]
                 }
-              ]
+              ],
+              "collapsed": true
             },
             {
               "name": "industries",
@@ -2319,7 +2362,8 @@
                   ],
                   "min": 1
                 }
-              ]
+              ],
+              "collapsed": true
             },
             {
               "name": "service",
@@ -2364,7 +2408,8 @@
                   ],
                   "min": 1
                 }
-              ]
+              ],
+              "collapsed": true
             },
             {
               "name": "faq",
@@ -2409,7 +2454,8 @@
                   ],
                   "min": 1
                 }
-              ]
+              ],
+              "collapsed": true
             },
             {
               "name": "cta",
@@ -2451,7 +2497,8 @@
                   "label": "按钮链接",
                   "widget": "string"
                 }
-              ]
+              ],
+              "collapsed": true
             },
             {
               "name": "finalCta",
@@ -2478,7 +2525,8 @@
                   "label": "按钮链接",
                   "widget": "string"
                 }
-              ]
+              ],
+              "collapsed": true
             },
             {
               "name": "fieldFilm",
@@ -2530,7 +2578,8 @@
                   "label": "按钮链接",
                   "widget": "string"
                 }
-              ]
+              ],
+              "collapsed": true
             },
             {
               "name": "ecosystem",
@@ -2552,7 +2601,8 @@
                   "label": "按钮文字",
                   "widget": "string"
                 }
-              ]
+              ],
+              "collapsed": true
             },
             {
               "name": "cases",
@@ -2584,7 +2634,8 @@
                     "quote"
                   ]
                 }
-              ]
+              ],
+              "collapsed": true
             }
           ]
         }
@@ -2637,7 +2688,8 @@
                     "quote"
                   ]
                 }
-              ]
+              ],
+              "collapsed": true
             },
             {
               "name": "contact",
@@ -2664,7 +2716,8 @@
                     "quote"
                   ]
                 }
-              ]
+              ],
+              "collapsed": true
             },
             {
               "name": "success",
@@ -2691,7 +2744,8 @@
                     "quote"
                   ]
                 }
-              ]
+              ],
+              "collapsed": true
             },
             {
               "name": "privacy",
@@ -2746,7 +2800,8 @@
                   ],
                   "min": 1
                 }
-              ]
+              ],
+              "collapsed": true
             },
             {
               "name": "terms",
@@ -2801,7 +2856,8 @@
                   ],
                   "min": 1
                 }
-              ]
+              ],
+              "collapsed": true
             }
           ]
         }
@@ -2895,7 +2951,8 @@
                   ],
                   "summary": "{{title}}"
                 }
-              ]
+              ],
+              "collapsed": true
             },
             {
               "name": "solutionsIntro",
@@ -2991,7 +3048,9 @@
                   ],
                   "summary": "{{title}}"
                 }
-              ]
+              ],
+              "allow_add": false,
+              "allow_remove": false
             },
             {
               "name": "blogIntro",
@@ -3003,19 +3062,9 @@
               "label": "博客文章",
               "widget": "list",
               "required": true,
-              "summary": "{{title}} · {{status}}",
-              "hint": "新增文章请使用唯一页面标识。草稿不会出现在网站；发布后会自动加入文章列表与站点地图。",
+              "summary": "{{fields.title}} · {{fields.status}} · {{fields.updatedDate}}",
+              "hint": "点击已有文章展开编辑，或新增文章。正文支持表格，草稿不会公开展示。",
               "fields": [
-                {
-                  "name": "slug",
-                  "label": "页面标识",
-                  "widget": "string",
-                  "pattern": [
-                    "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-                    "仅使用小写英文、数字和短横线"
-                  ],
-                  "hint": "用于网址；已上线内容请勿修改，以免旧链接失效。"
-                },
                 {
                   "name": "title",
                   "label": "文章标题",
@@ -3030,37 +3079,6 @@
                   "name": "image",
                   "label": "封面图",
                   "widget": "image"
-                },
-                {
-                  "name": "status",
-                  "label": "发布状态",
-                  "widget": "select",
-                  "options": [
-                    {
-                      "label": "草稿",
-                      "value": "draft"
-                    },
-                    {
-                      "label": "已发布",
-                      "value": "published"
-                    }
-                  ],
-                  "default": "draft"
-                },
-                {
-                  "name": "author",
-                  "label": "作者 / 编辑团队",
-                  "widget": "string",
-                  "default": "NEXBODY Team"
-                },
-                {
-                  "name": "updatedDate",
-                  "label": "更新日期",
-                  "widget": "datetime",
-                  "date_format": "YYYY-MM-DD",
-                  "time_format": false,
-                  "format": "YYYY-MM-DD",
-                  "hint": "填实际更新日期。"
                 },
                 {
                   "name": "body",
@@ -3085,6 +3103,47 @@
                     "blog-table"
                   ],
                   "hint": "连续文章排版：先写导语，再插入小标题、自然段、配图或表格。点工具栏“表格”，直接编辑单元格，可以添加或删除行列。不要重复填写文章主标题；代码和 HTML 不会作为网页执行。"
+                },
+                {
+                  "name": "status",
+                  "label": "发布状态",
+                  "widget": "select",
+                  "options": [
+                    {
+                      "label": "草稿",
+                      "value": "draft"
+                    },
+                    {
+                      "label": "已发布",
+                      "value": "published"
+                    }
+                  ],
+                  "default": "draft"
+                },
+                {
+                  "name": "slug",
+                  "label": "页面标识",
+                  "widget": "string",
+                  "pattern": [
+                    "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                    "仅使用小写英文、数字和短横线"
+                  ],
+                  "hint": "用于网址；已上线内容请勿修改，以免旧链接失效。"
+                },
+                {
+                  "name": "author",
+                  "label": "作者 / 编辑团队",
+                  "widget": "string",
+                  "default": "NEXBODY Team"
+                },
+                {
+                  "name": "updatedDate",
+                  "label": "更新日期",
+                  "widget": "datetime",
+                  "date_format": "YYYY-MM-DD",
+                  "time_format": false,
+                  "format": "YYYY-MM-DD",
+                  "hint": "填实际更新日期。"
                 }
               ]
             }
