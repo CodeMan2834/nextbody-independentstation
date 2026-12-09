@@ -1,6 +1,6 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>候选客户录入 · NEXBODY</title>
 <style>body{max-width:750px;margin:6vh auto;padding:20px;font:16px/1.6 system-ui;color:#18384b;background:#f3f7f9}label,textarea{display:block}input,textarea,button{font:inherit;padding:8px}textarea{width:96%;min-height:230px}button{background:#104f58;color:white;border:0;border-radius:5px;margin:12px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere}summary{cursor:pointer}</style>
-<h1>候选客户录入</h1><p>每批最多 10 家。提交后由销售审核首封邮件。</p>
+<h1>候选客户录入</h1><p>每日目标约 30 家合格企业，每批最多提交 10 家。当日已有新增时只补足剩余数量。提交后由销售审核首封邮件。</p>
 <form id="login"><label>录入密钥 <input type="password" autocomplete="off" required></label><button>连接录入工作区</button></form>
 <section hidden id="intake"><details><summary>已建档公司及域名</summary><pre id="directory"></pre></details>
 <form id="batch"><label>候选名单（JSON 数组）<textarea required placeholder='[{"domain":"…","company":"…","country":"…","business_email":"…","evidence_url":"https://…","contact_url":"https://…","evidence":"…","opening":"…","reviewed_on":"YYYY-MM-DD","subject":"…","body":"…"}]'></textarea></label><button>提交待审核名单</button></form></section><p role="status" id="result"></p>

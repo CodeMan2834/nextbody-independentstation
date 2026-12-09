@@ -26,7 +26,7 @@ function draw(){
  $('unassigned').innerHTML=state.unmatched.length?'<strong>待认领回信</strong>'+state.unmatched.map((m,i)=>'<details><summary>'+esc(m.subject)+'</summary><pre>'+esc(m.excerpt)+'</pre><select aria-label="关联客户" id="match-'+i+'"><option value="">选择公司</option>'+all.map(x=>'<option value="'+esc(x.domain)+'">'+esc(x.company)+'</option>').join('')+'</select> <button class="btn" data-match="'+i+'">关联回信</button></details>').join(''):'';
  $('date').textContent=state.today+' · 北京时间';
  $('nav').innerHTML=views.map(v=>'<button class="'+(view===v?'on':'')+'" data-view="'+v+'">'+v+'</button>').join('');
- const metrics=[[all.length,'客户档案',views[0]],[all.filter(r=>r.added===state.today).length,'今日新增 / 目标 5–10',views[1]],[all.filter(r=>r.message_id).length,'已发首封企业',views[3]],[all.filter(pending).length,'今日到期及逾期',views[2]]];
+ const metrics=[[all.length,'客户档案',views[0]],[all.filter(r=>r.added===state.today).length,'今日新增 / 目标约 30 家',views[1]],[all.filter(r=>r.message_id).length,'已发首封企业',views[3]],[all.filter(pending).length,'今日到期及逾期',views[2]]];
  $('metrics').innerHTML=metrics.map(([v,s,target])=>'<button data-view="'+target+'"><b>'+v+'</b><span>'+s+'</span></button>').join('');
  let list=all.filter(r=>filters(r)&&($('market').value==='所有市场'||r.country.includes($('market').value))&&($('stage').value==='全部阶段'||r.stage===$('stage').value)&&[r.company,r.domain,r.business_email||''].join(' ').toLowerCase().includes($('q').value.trim().toLowerCase()));
  if(view===views[2]) list.sort((a,b)=>a.due.localeCompare(b.due));
