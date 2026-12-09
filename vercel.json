@@ -1,5 +1,6 @@
 {
   "crons": [
+    {"path":"/api/outreach/scheduled","schedule":"10 1 * * *"},
     {
       "path": "/api/analytics/maintenance",
       "schedule": "15 2 * * *"
