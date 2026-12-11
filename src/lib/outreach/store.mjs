@@ -15,10 +15,16 @@ export const candidate = z.object({
  priority:z.enum(['A','B','C']).default('B'), segment:text(60).default('dealer'),
  reviewed_on:z.iso.date(),subject:text(220).regex(/^[^\r\n]+$/),body:text(8000)
 }).strict();
+export const meetingStates=['未安排','邀约中','已确认','已完成','已取消','未出席'];
+const meeting=z.object({
+ status:z.enum(meetingStates), when:z.union([z.literal(''),z.iso.datetime()]),
+ zone:z.string().max(80).refine(v=>{try{new Intl.DateTimeFormat('en',{timeZone:v});return true}catch{return false}}),
+ mode:z.enum(['线上','现场']), place:z.string().trim().max(350), outcome:z.string().trim().max(800)
+}).refine(m=>m.status!=='已确认'||!!m.when).refine(m=>m.status!=='已完成'||!!m.outcome);
 export const change = z.object({
  domain:domainName,version:z.coerce.number().int().positive(),stage:z.enum(stages),feedback:z.enum(feedback),
- owner:z.string().trim().max(100),due:z.union([z.literal(''),z.iso.date()]),action:z.string().trim().max(500),note:z.string().trim().max(4000)
-}).refine(r=>!r.due||r.action);
+ owner:z.string().trim().max(100),due:z.union([z.literal(''),z.iso.date()]),action:z.string().trim().max(500),note:z.string().trim().max(4000),meeting:meeting.optional(),contactMethod:z.enum(['','电话','即时通讯','现场沟通']).optional()
+}).refine(r=>!r.due||r.action).refine(r=>!r.contactMethod||!!r.note);
 export const approvals=z.array(z.object({domain:domainName,version:z.number().int().positive()})).min(1).max(10);
 export const freshProgress = {stage:'待审核',feedback:'未记录',owner:'',action:'',due:''};
 export function database(){
@@ -36,24 +42,40 @@ export function insertRow(r,p,mailState,created){
 export async function snapshot(db){
  const [{rows:records},{rows:logs},{rows:inbox},{rows:sync}] = await db.batch([
  'SELECT * FROM outreach_companies ORDER BY created_at DESC,company','SELECT domain,at,summary FROM outreach_history ORDER BY id DESC',
- 'SELECT * FROM outreach_received ORDER BY at DESC','SELECT value FROM outreach_sync WHERE key=\'checked\''],'read');
+ 'SELECT r.*,l.peer,l.suggested,l.reason FROM outreach_received r LEFT JOIN outreach_mail_links l USING(id) ORDER BY at DESC',"SELECT key,value FROM outreach_sync WHERE key IN ('checked','mail-progress')"],'read');
  const history=new Map();
- for(const e of [...inbox.filter(e=>e.domain).map(e=>({domain:e.domain,at:e.at,summary:e.kind+' · '+e.subject+' '+e.excerpt})),...logs]){
+ for(const e of [...inbox.filter(e=>e.domain).map(e=>({domain:e.domain,at:e.at,summary:e.kind+' · '+e.subject+' '+e.excerpt,kind:e.kind,peer:e.peer,excerpt:e.excerpt})),...logs]){
  if(!history.has(e.domain))history.set(e.domain,[]);history.get(e.domain).push(e);
  }
  const items=records.filter(r=>!JSON.parse(r.profile).internal_probe).map(r=>({...JSON.parse(r.profile),...JSON.parse(r.progress),version:r.revision,subject:r.subject,body:r.body,
  message_id:r.mail_state==='sent'?r.message_id:null,submitted_at:r.submitted_at,smtp:r.mail_state==='sent'?'accepted':null,blocked:r.blocked,mail_state:r.mail_state,log:history.get(r.domain)||[]}));
- return {today:today(),items,stages,feedback,unmatched:inbox.filter(e=>!e.domain),lastSync:sync[0]?.value||null};
+ for(const item of items){
+   const incoming=item.log.find(e=>['收到回信','历史回信'].includes(e.kind));
+   const outgoing=item.log.find(e=>e.kind==='销售已回信');
+   const lastTouch=[outgoing?.at,item.lastPersonalAt].filter(Boolean).sort().at(-1);
+   const invitation=item.log.find(e=>['收到回信','销售已回信'].includes(e.kind)&&/\b(?:online meeting|meeting link|send me (?:a|an) invit[ae]|schedule a call|set up a call|meet in person|video call|telefonicamente)\b/i.test((e.excerpt||'').split(/Original:|_{4,}/i)[0]));
+   item.meetingHint=invitation?{at:invitation.at,excerpt:invitation.excerpt.slice(0,360)}:null;
+   item.lastInbound=incoming?.at||null;item.lastOutbound=lastTouch||null;
+   item.conversation=incoming&&(!lastTouch||incoming.at>lastTouch)?'待我方回复':lastTouch?'已跟进 · 等客户':item.message_id?'首封已发 · 等客户':'尚未发信';
+   if(item.blocked)item.conversation='已停联';
+ }
+ const visible=new Set(items.map(r=>r.domain));
+ const unresolved=inbox.filter(e=>!e.domain&&(!e.suggested||visible.has(e.suggested)));
+ return {today:today(),items,stages,feedback,meetingStates,unmatched:unresolved.filter(e=>['收到回信','销售已回信','历史回信'].includes(e.kind)),
+ systemMail:inbox.filter(e=>(!e.domain||visible.has(e.domain))&&['退信通知','自动回复','已读回执','工单通知','硬退信'].includes(e.kind)),
+ lastSync:sync.find(x=>x.key==='checked')?.value||null,partial:sync.find(x=>x.key==='mail-progress')?.value==='partial'};
 }
 export const event=(domain,summary)=>statement('INSERT INTO outreach_history(domain,at,summary) VALUES(?,?,?)',domain,new Date().toISOString(),summary);
 export async function update(db,data){
- const r=change.parse(data),{domain,version,note,...p}=r;
+ const r=change.parse(data),{domain,version,note,contactMethod,...p}=r;
+ if(contactMethod)p.lastPersonalAt=new Date().toISOString();
  const stop=['硬退信','退订','拒绝'].includes(p.feedback);
  const tx=await db.transaction('write');
  try{
- const res=await tx.execute(statement("UPDATE outreach_companies SET progress=?,blocked=MAX(blocked,?),mail_state=CASE WHEN mail_state='queued' THEN 'draft' ELSE mail_state END,revision=revision+1 WHERE domain=? AND revision=?",JSON.stringify(p),Number(stop),domain,version));
+ const old=JSON.parse((await tx.execute(statement('SELECT progress FROM outreach_companies WHERE domain=?',domain))).rows[0]?.progress||'{}');
+ const res=await tx.execute(statement("UPDATE outreach_companies SET progress=json_patch(progress,?),blocked=MAX(blocked,?),mail_state=CASE WHEN mail_state='queued' THEN 'draft' ELSE mail_state END,revision=revision+1 WHERE domain=? AND revision=?",JSON.stringify(p),Number(stop),domain,version));
  if(!res.rowsAffected)throw Error('记录已更新，请刷新');
- await tx.execute(event(domain,[p.stage,p.feedback,p.action,note].filter(Boolean).join(' · ')));await tx.commit();
+ await tx.execute(event(domain,[old.owner!==p.owner?'负责人 '+(old.owner||'待分配')+' → '+(p.owner||'待分配'):'',contactMethod,p.stage,p.feedback,p.action,p.due,JSON.stringify(p.meeting)!==JSON.stringify(old.meeting)&&p.meeting?'会议 '+[p.meeting.status,p.meeting.when,p.meeting.mode,p.meeting.place,p.meeting.outcome].filter(Boolean).join(' · '):'',note].filter(Boolean).join(' · ')));await tx.commit();
  }finally{tx.close()}
 }
 export async function enqueue(db,selection){

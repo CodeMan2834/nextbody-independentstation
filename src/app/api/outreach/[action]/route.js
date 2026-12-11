@@ -1,3 +1,4 @@
+import {scheduledMailAllowed} from '@/lib/outreach/sync-auth.mjs';
 import {after,NextResponse} from 'next/server';
 import {internalTest} from '@/lib/outreach/internal-test.mjs';
 import {timingSafeEqual,createHash} from 'node:crypto';
@@ -22,6 +23,10 @@ function sameOrigin(r){return r.headers.get('origin')===r.nextUrl.origin && (loc
 export async function GET(req,ctx){
  const {action}=await ctx.params;
  const cron=action==='scheduled';
+ if(action==='mail-sync'){
+ if(!await scheduledMailAllowed(req.headers.get('authorization')?.replace(/^Bearer /,'')))return reply({},401);
+ let client;try{if(mailMode()==='off')return reply({state:'disabled'});client=database();return reply(await syncInbox(client))}catch{return reply({error:'邮箱同步失败'},503)}finally{client?.close()}
+ }
  if(cron?!matches(req.headers.get('authorization')?.replace(/^Bearer /,''),process.env.CRON_SECRET):action==='directory'?!isDot(req):!await isAdmin(req))return reply({error:'请先登录'},401);
  if(!['scheduled','directory','accounts'].includes(action))return reply({},404);
  let db;
@@ -78,12 +83,15 @@ export async function POST(req,ctx){
  await enqueue(db,data);
  after(async()=>{const queue=database();try{await drain(queue)}finally{queue.close()}});
  }
- if(action==='sync'){if(mailMode()==='off')return reply({error:'邮箱同步尚未启用'},409);await syncInbox(db)}
+ if(action==='sync'){if(mailMode()==='off')return reply({error:'邮箱同步尚未启用'},409);return reply(await syncInbox(db))}
  if(action==='assign'){
  const tx=await db.transaction('write');try{
+ const match=(await tx.execute(statement('SELECT r.kind,l.peer,l.suggested FROM outreach_received r LEFT JOIN outreach_mail_links l USING(id) WHERE r.id=? AND r.domain IS NULL',data.id))).rows[0];
+ if(!match||!['收到回信','销售已回信','历史回信'].includes(match.kind))return reply({error:'邮件已认领或不可关联'},409);
  const r=await tx.execute(statement("UPDATE outreach_received SET domain=? WHERE id=? AND domain IS NULL",data.domain,data.id));
  if(!r.rowsAffected)return reply({error:'回信已分配或不存在'},409);
- await tx.execute(statement("UPDATE outreach_companies SET progress=json_set(progress,'$.stage','回复待处理'),revision=revision+1 WHERE domain=?",data.domain));
+ if(match.peer&&match.suggested===data.domain)await tx.execute(statement("UPDATE outreach_received SET domain=? WHERE domain IS NULL AND kind IN ('收到回信','销售已回信') AND id IN (SELECT id FROM outreach_mail_links WHERE peer=? AND suggested=?)",data.domain,match.peer,data.domain));
+ await tx.execute(statement("UPDATE outreach_companies SET revision=revision+1 WHERE domain=?",data.domain));
  await tx.execute(event(data.domain,'销售手动认领来信'));await tx.commit();
  }finally{tx.close()}
  }

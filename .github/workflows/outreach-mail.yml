@@ -1,0 +1,23 @@
+name: Sync Ling mailbox
+on:
+  schedule:
+    - cron: '13,43 * * * *'
+  workflow_dispatch:
+permissions:
+  id-token: write
+concurrency:
+  group: ling-mail-sync
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Sync inbox and sent messages
+        shell: bash
+        run: |
+          set -eu
+          endpoint='https://nexbodyfit.com/api/outreach/mail-sync'
+          token=$(curl -fsS --max-time 20 -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=$endpoint" | jq -er '.value')
+          echo "::add-mask::$token"
+          curl -fsS --retry 1 --max-time 70 -H "Authorization: Bearer $token" "$endpoint"

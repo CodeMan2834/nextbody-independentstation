@@ -1,7 +1,8 @@
 import nodemailer from 'nodemailer';
 import {ImapFlow} from 'imapflow';
 import {simpleParser} from 'mailparser';
-import {createHash} from 'node:crypto';
+import {mailIndex,receive} from './conversation.mjs';
+export {receive} from './conversation.mjs';
 import {event,statement} from './store.mjs';
 
 const account='Ling@nexbodyfit.com';
@@ -26,46 +27,49 @@ export async function drain(db,mode=mailMode(),transport=null){
  }
  }return count;
 }
-export async function receive(db,parsed,source){
- const refs=[parsed.inReplyTo,...[parsed.references||[]].flat()].filter(Boolean);
- const dsn=parsed.attachments?.find(a=>a.contentType==='message/delivery-status');
- const delivery=dsn?.content.toString('utf8')||'';
- const embedded=parsed.attachments?.filter(a=>['message/rfc822','text/rfc822-headers'].includes(a.contentType)).map(a=>a.content.toString('utf8').match(/^message-id:\s*(<[^>]+>)/im)?.[1]).filter(Boolean)||[];
- const ids=[...new Set([...refs,...embedded])].slice(-30);
- const senders=(parsed.from?.value||[]).map(v=>v.address?.toLowerCase()).filter(Boolean);
- const subject=String(parsed.subject||'').slice(0,300);
- const original= ids.length?(await db.execute({sql:'SELECT * FROM outreach_companies WHERE mail_state IN (\'sent\',\'uncertain\',\'sending\') AND message_id IN ('+ids.map(()=>'?').join(',')+') LIMIT 1',args:ids})).rows[0]:null;
- const recognizable=/\[NX-[a-f\d]+\]|NEXBODY.{0,20}X60|X60 body assessment/i.test(subject);
- if(!original&&!recognizable)return;
- const snippet=String(parsed.text||'').split(/\n\s*>|\nOn .{1,300}wrote:|\nFrom:|\n发件人[:：]/i)[0].trim().slice(0,700);
- const dsnFailed=original && delivery.split(/\r?\n\s*\r?\n/).some(block=>/^Action:\s*failed\s*$/im.test(block)&&/^Status:\s*5\./im.test(block)&&block.match(/^Final-Recipient:\s*[^;]+;\s*([^\s]+)/im)?.[1]?.toLowerCase()===original.email);
- const trustedReply=original&&senders.includes(original.email);
- const kind=dsnFailed?'硬退信':trustedReply&&/^(?:please\s+)?(?:unsubscribe|remove me|stop emailing me|退订)\b[.!\s]*$/im.test(snippet)?'退订':parsed.headers?.get('auto-submitted')&&parsed.headers.get('auto-submitted')!=='no'?'自动回复':'收到回信';
- const domain=trustedReply||dsnFailed?original.domain:null;
- const id=parsed.messageId||createHash('sha256').update(source).digest('hex');
- const tx=await db.transaction('write');try{
- const at=new Date().toISOString();
- const ins=await tx.execute(statement('INSERT INTO outreach_received VALUES(?,?,?,?,?,?) ON CONFLICT DO NOTHING',id,domain,at,kind,subject,snippet));
- if(ins.rowsAffected&&domain){
- const stop=['退订','硬退信'].includes(kind);
- await tx.execute(statement("UPDATE outreach_companies SET revision=revision+1, blocked=MAX(blocked,?),progress=json_set(progress,'$.stage',CASE WHEN ? THEN '已关闭' ELSE '回复待处理' END,'$.feedback',CASE WHEN ? THEN ? ELSE json_extract(progress,'$.feedback') END) WHERE domain=?",+stop,+stop,+(stop||kind==='自动回复'),kind,domain));
- }await tx.commit();
- }finally{tx.close()}
+async function syncFolder(client,db,path,direction,index,deadline){
+ const box=await client.mailboxOpen(path,{readOnly:true});
+ const key='conversation-v1:'+direction+':'+String(box.uidValidity);
+ const saved=(await db.execute(statement('SELECT value FROM outreach_sync WHERE key=?',key))).rows[0];
+ const old=Number(saved?.value||0), high=Number(box.uidNext)-1;
+ if(high<=old)return true;
+ const found=await client.search(saved?{uid:(old+1)+':'+high}:{since:new Date(Date.now()-30*86400000)},{uid:true});
+ if(!Array.isArray(found))throw Error('邮箱未返回搜索结果');
+ const ids=found.filter(n=>n>old&&n<=high).sort((a,b)=>a-b);
+ let cursor=old;
+ for(let i=0;i<ids.length&&Date.now()<deadline;i+=12){
+   const chunk=ids.slice(i,i+12);
+   const fetched=await client.fetchAll(chunk.join(','),{source:{maxLength:384000},internalDate:true},{uid:true});
+   for(const msg of fetched.sort((a,b)=>a.uid-b.uid)){
+     if(!msg.source)throw Error('邮件暂时不可读');
+     await receive(db,await simpleParser(msg.source,{skipTextToHtml:true}),msg.source,direction,msg.internalDate,index);
+   }
+   cursor=chunk.at(-1);
+   await checkpoint(db,key,cursor);
+ }
+ if(!ids.length||cursor===ids.at(-1)){await checkpoint(db,key,high);return true}
+ return false;
+}
+function checkpoint(db,key,uid){
+ return db.execute(statement('INSERT INTO outreach_sync VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value WHERE CAST(value AS INTEGER)<CAST(excluded.value AS INTEGER)',key,String(uid)));
 }
 export async function syncInbox(db){
- const client=new ImapFlow({host:'imaphz.qiye.163.com',port:993,secure:true,auth:auth(),logger:false,connectionTimeout:8000,socketTimeout:18000,clientInfo:{name:'NEXBODY CRM',version:'1.0.0'}});
- await client.connect();
+ const lease=String(Date.now()+120000);
+ const lock=await db.execute(statement("INSERT INTO outreach_sync VALUES('mail-lock',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value WHERE CAST(value AS INTEGER)<?",lease,Date.now()));
+ if(!lock.rowsAffected)return {busy:true};
+ let client;
  try{
- const box=await client.mailboxOpen('INBOX',{readOnly:true}),key='uid:'+String(box.uidValidity);
- const old=Number((await db.execute(statement('SELECT value FROM outreach_sync WHERE key=?',key))).rows[0]?.value||0);
- const high=Number(box.uidNext)-1;
- if(high>old){
- const uids=await client.search(old?{uid:(old+1)+':'+high}:{since:new Date(Date.now()-30*86400000)},{uid:true});
- for(const uid of (uids||[]).filter(n=>n>old&&n<=high).sort((a,b)=>a-b).slice(0,60)){
- const msg=await client.fetchOne(String(uid),{source:{maxLength:512000}},{uid:true});
- if(msg?.source)await receive(db,await simpleParser(msg.source,{skipHtmlToText:true,skipTextToHtml:true}),msg.source);
- await db.execute(statement('INSERT OR REPLACE INTO outreach_sync VALUES(?,?)',key,String(uid)));
- }
- }await db.execute(statement("INSERT OR REPLACE INTO outreach_sync VALUES('checked',?)",new Date().toISOString()));
- }finally{await client.logout().catch(()=>client.close())}
+ client=new ImapFlow({host:'imaphz.qiye.163.com',port:993,secure:true,auth:auth(),logger:false,connectionTimeout:8000,socketTimeout:14000,clientInfo:{name:'NEXBODY CRM',version:'2.0'}});
+ const start=Date.now();
+ await client.connect();
+ const sent=(await client.list()).find(f=>f.specialUse==='\\Sent'||/^(已发送|sent(?: items| mail)?)$/i.test(f.path));
+ if(!sent)throw Error('未找到已发送文件夹');
+ const idx=await mailIndex(db);
+ const inboxDone=await syncFolder(client,db,'INBOX','in',idx,start+20000);
+ const sentDone=await syncFolder(client,db,sent.path,'out',idx,start+40500);
+ const partial=!inboxDone||!sentDone;
+ const status=[statement("INSERT OR REPLACE INTO outreach_sync VALUES('mail-progress',?)",partial?'partial':'ok')];
+ if(!partial)status.push(statement("INSERT OR REPLACE INTO outreach_sync VALUES('checked',?)",new Date().toISOString()));
+ await db.batch(status,'write');return {partial};
+ }finally{try{if(client?.usable)await client.logout();else client?.close()}finally{await db.execute(statement("DELETE FROM outreach_sync WHERE key='mail-lock' AND value=?",lease))}}
 }

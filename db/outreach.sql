@@ -19,3 +19,10 @@ CREATE TABLE IF NOT EXISTS outreach_received (
   at TEXT NOT NULL, kind TEXT NOT NULL, subject TEXT NOT NULL, excerpt TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS outreach_sync (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS outreach_mail_links (
+  id TEXT PRIMARY KEY REFERENCES outreach_received(id),
+  peer TEXT NOT NULL, suggested TEXT REFERENCES outreach_companies(domain),
+  reason TEXT NOT NULL, ticket TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS outreach_mail_peer ON outreach_mail_links(peer);
+CREATE INDEX IF NOT EXISTS outreach_mail_ticket ON outreach_mail_links(ticket,peer);
