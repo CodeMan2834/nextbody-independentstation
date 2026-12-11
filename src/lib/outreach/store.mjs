@@ -34,10 +34,23 @@ export function database(){
  if(!url.startsWith('file:') && (!url.startsWith('libsql://')||!process.env.OUTREACH_DATABASE_TOKEN))throw Error('拓客数据库授权不完整');
  return createClient({url,authToken:process.env.OUTREACH_DATABASE_TOKEN});
 }
-export function insertRow(r,p,mailState,created){
+export function insertRow(r,p,mailState,created,{excludePriorContact=false}={}){
  const {subject,body, ...profile}=r;
- return statement('INSERT INTO outreach_companies(domain,company,email,profile,progress,subject,body,mail_state,message_id,submitted_at,blocked,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING',
- r.domain,r.company,r.business_email?.toLowerCase()||null,JSON.stringify(profile),JSON.stringify(p),subject||'',body||'',mailState,r.message_id||null,r.submitted_at||null,Number(r.blocked||0),created);
+ const source=excludePriorContact?
+ "SELECT ?,?,?,?,?,?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM outreach_mail_links WHERE lower(peer)=?)":
+ 'VALUES (?,?,?,?,?,?,?,?,?,?,?,?)';
+ return statement('INSERT INTO outreach_companies(domain,company,email,profile,progress,subject,body,mail_state,message_id,submitted_at,blocked,created_at) '+source+' ON CONFLICT DO NOTHING',
+ r.domain,r.company,r.business_email?.toLowerCase()||null,JSON.stringify(profile),JSON.stringify(p),subject||'',body||'',mailState,r.message_id||null,r.submitted_at||null,Number(r.blocked||0),created,...(excludePriorContact?[r.business_email.toLowerCase()]:[]));
+}
+export async function registerIntake(db,data,automatic){
+ const entries=candidate.array().min(1).max(10).parse(data),day=today();
+ const writes=entries.map(r=>{
+   if(!automatic)return insertRow({...r,added:day},freshProgress,'draft',day);
+   return insertRow({...r,added:day,automatic_first:true,message_id:'<'+randomUUID()+'@nexbodyfit.com>'},freshProgress,'queued',day,{excludePriorContact:true});
+ });
+ const results=await db.batch(writes,'write');
+ const inserted=results.filter(r=>r.rowsAffected).length;
+ return {inserted,queued:automatic?inserted:0,duplicates:entries.length-inserted};
 }
 export async function snapshot(db){
  const [{rows:records},{rows:logs},{rows:inbox},{rows:sync}] = await db.batch([
@@ -73,7 +86,7 @@ export async function update(db,data){
  const tx=await db.transaction('write');
  try{
  const old=JSON.parse((await tx.execute(statement('SELECT progress FROM outreach_companies WHERE domain=?',domain))).rows[0]?.progress||'{}');
- const res=await tx.execute(statement("UPDATE outreach_companies SET progress=json_patch(progress,?),blocked=MAX(blocked,?),mail_state=CASE WHEN mail_state='queued' THEN 'draft' ELSE mail_state END,revision=revision+1 WHERE domain=? AND revision=?",JSON.stringify(p),Number(stop),domain,version));
+ const res=await tx.execute(statement("UPDATE outreach_companies SET progress=json_patch(progress,?),blocked=MAX(blocked,?),mail_state=CASE WHEN mail_state='queued' AND (coalesce(json_extract(profile,'$.automatic_first'),0)=0 OR ? OR ?<>'待审核') THEN 'draft' ELSE mail_state END,revision=revision+1 WHERE domain=? AND revision=?",JSON.stringify(p),Number(stop),Number(stop),p.stage,domain,version));
  if(!res.rowsAffected)throw Error('记录已更新，请刷新');
  await tx.execute(event(domain,[old.owner!==p.owner?'负责人 '+(old.owner||'待分配')+' → '+(p.owner||'待分配'):'',contactMethod,p.stage,p.feedback,p.action,p.due,JSON.stringify(p.meeting)!==JSON.stringify(old.meeting)&&p.meeting?'会议 '+[p.meeting.status,p.meeting.when,p.meeting.mode,p.meeting.place,p.meeting.outcome].filter(Boolean).join(' · '):'',note].filter(Boolean).join(' · ')));await tx.commit();
  }finally{tx.close()}

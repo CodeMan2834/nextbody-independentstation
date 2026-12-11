@@ -4,8 +4,8 @@ import {internalTest} from '@/lib/outreach/internal-test.mjs';
 import {timingSafeEqual,createHash} from 'node:crypto';
 import {ADMIN_COOKIE,authorised} from '@/lib/analytics/session';
 import {adminSettings,localEditingAllowed} from '@/lib/admin-auth';
-import {database,statement,candidate,insertRow,freshProgress,today,snapshot,update,enqueue,event} from '@/lib/outreach/store.mjs';
-import {drain,syncInbox,mailMode,internalRecipient} from '@/lib/outreach/mail.mjs';
+import {database,statement,candidate,registerIntake,snapshot,update,enqueue,event} from '@/lib/outreach/store.mjs';
+import {drain,sendBatch,syncInbox,mailMode,internalRecipient} from '@/lib/outreach/mail.mjs';
 
 export const runtime='nodejs';
 export const maxDuration=60;
@@ -23,9 +23,9 @@ function sameOrigin(r){return r.headers.get('origin')===r.nextUrl.origin && (loc
 export async function GET(req,ctx){
  const {action}=await ctx.params;
  const cron=action==='scheduled';
- if(action==='mail-sync'){
- if(!await scheduledMailAllowed(req.headers.get('authorization')?.replace(/^Bearer /,'')))return reply({},401);
- let client;try{if(mailMode()==='off')return reply({state:'disabled'});client=database();return reply(await syncInbox(client))}catch{return reply({error:'邮箱同步失败'},503)}finally{client?.close()}
+ if(['mail-sync','send-batch'].includes(action)){
+ if(!await scheduledMailAllowed(req.headers.get('authorization')?.replace(/^Bearer /,''),action))return reply({},401);
+ let client;try{if(mailMode()==='off')return reply({state:'disabled'});client=database();return reply(action==='send-batch'?await sendBatch(client):await syncInbox(client))}catch{return reply({error:'邮箱同步失败'},503)}finally{client?.close()}
  }
  if(cron?!matches(req.headers.get('authorization')?.replace(/^Bearer /,''),process.env.CRON_SECRET):action==='directory'?!isDot(req):!await isAdmin(req))return reply({error:'请先登录'},401);
  if(!['scheduled','directory','accounts'].includes(action))return reply({},404);
@@ -63,9 +63,9 @@ export async function POST(req,ctx){
  const bytes=await req.text();if(bytes.length>150000)return reply({},413);
  const data=JSON.parse(bytes);db=database();
  if(action==='intake'){
- const entries=candidate.array().min(1).max(10).parse(data);
- const result=await db.batch(entries.map(r=>insertRow({...r,added:today()},freshProgress,'draft',today())),'write');
- return reply({inserted:result.filter(r=>r.rowsAffected).length,duplicates:result.filter(r=>!r.rowsAffected).length});
+ const result=await registerIntake(db,data,mailMode()==='live');
+ if(result.queued)after(async()=>{const queue=database();try{await sendBatch(queue)}finally{queue.close()}});
+ return reply(result);
  }
  if(action==='follow-up')await update(db,data);
  if(action==='draft'){

@@ -11,7 +11,7 @@ concurrency:
 jobs:
   sync:
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 10
     steps:
       - name: Sync inbox and sent messages
         shell: bash
@@ -21,3 +21,16 @@ jobs:
           token=$(curl -fsS --max-time 20 -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=$endpoint" | jq -er '.value')
           echo "::add-mask::$token"
           curl -fsS --retry 1 --max-time 70 -H "Authorization: Bearer $token" "$endpoint"
+      - name: Deliver remaining first emails in batches of up to ten
+        shell: bash
+        run: |
+          set -eu
+          endpoint='https://nexbodyfit.com/api/outreach/send-batch'
+          while true; do
+            token=$(curl -fsS --max-time 20 -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=$endpoint" | jq -er '.value')
+            echo "::add-mask::$token"
+            result=$(curl -fsS --max-time 65 -H "Authorization: Bearer $token" "$endpoint")
+            echo "$result"
+            if jq -e '.busy or (.remaining // 0) == 0' <<< "$result" > /dev/null; then break; fi
+            sleep 5
+          done

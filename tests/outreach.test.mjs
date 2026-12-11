@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createClient} from '@libsql/client';
 import {simpleParser} from 'mailparser';
-import {candidate,enqueue,freshProgress,insertRow,snapshot,update} from '../src/lib/outreach/store.mjs';
-import {drain,receive} from '../src/lib/outreach/mail.mjs';
+import {candidate,registerIntake,enqueue,freshProgress,insertRow,snapshot,update} from '../src/lib/outreach/store.mjs';
+import {drain,sendBatch,receive} from '../src/lib/outreach/mail.mjs';
 
 test('intake, exact draft approval, restricted delivery and reply attribution',async t=>{
  const db=createClient({url:'file::memory:?cache=shared'});
@@ -55,4 +55,32 @@ test('two-way correspondence, system notices, handoffs and meeting history',asyn
  await assert.rejects(update(db,{...change,version:item.version,meeting:{...meeting,when:''}}));
  await update(db,{...change,version:item.version,contactMethod:'电话',note:'已与客户确认议程',meeting:{...meeting,status:'已完成',outcome:'安排报价'}});
  item=(await snapshot(db)).items[0];assert.equal(item.conversation,'已跟进 · 等客户');assert.equal(item.meeting.outcome,'安排报价');
+});
+
+test('Dot intake sends only new first emails, serial batches of ten, and isolates uncertain delivery',async t=>{
+ const db=createClient({url:'file::memory:?cache=shared'});t.after(()=>db.close());
+ await db.executeMultiple(readFileSync(new URL('../db/outreach.sql',import.meta.url),'utf8'));
+ await db.executeMultiple('DELETE FROM outreach_mail_links; DELETE FROM outreach_received; DELETE FROM outreach_history; DELETE FROM outreach_companies; DELETE FROM outreach_sync;');
+ const lead=i=>({domain:'shop'+i+'.example',company:'Shop '+i,country:'Oman',business_email:'info@shop'+i+'.example',evidence_url:'https://shop'+i+'.example/',contact_url:'https://shop'+i+'.example/contact',evidence:'Commercial gym distributor',opening:'Dear team',reviewed_on:'2026-12-11',subject:'Distribution enquiry',body:'Could we discuss distribution?'});
+ await registerIntake(db,[lead(88)],false);
+ const batches=[0,10,20].map(start=>Array.from({length:start===20?3:10},(_,i)=>lead(start+i)));
+ for(const group of batches)assert.equal((await registerIntake(db,group,true)).queued,group.length);
+ assert.equal((await registerIntake(db,batches[0],true)).queued,0);
+ const old=lead(88);assert.equal((await registerIntake(db,[{...lead(77),business_email:old.business_email.toUpperCase()}],true)).duplicates,1);
+ await db.execute("INSERT INTO outreach_received VALUES('past',NULL,'2026-12-11','销售已回信','X','Y')");
+ await db.execute("INSERT INTO outreach_mail_links VALUES('past','info@shop55.example',NULL,'','')");
+ assert.equal((await registerIntake(db,[lead(55)],true)).duplicates,1);
+ await assert.rejects(registerIntake(db,[...batches[0],lead(24)],true));
+ const delivered=new Set();
+ const smtp={async sendMail(m){assert.equal(typeof m.to,'string');assert.ok(!delivered.has(m.to));delivered.add(m.to);
+ if(delivered.size===1)assert.equal((await sendBatch(db,'live',smtp)).busy,true);
+ return {accepted:[m.to]}}};
+ for(const [submitted,remaining] of [[10,13],[10,3],[3,0],[0,0]])assert.deepEqual(await sendBatch(db,'live',smtp),{submitted,remaining});
+ assert.equal(delivered.size,23);assert.ok(!delivered.has(old.business_email));
+ await registerIntake(db,[lead(44),lead(45)],true);
+ await sendBatch(db,'live',{async sendMail(m){if(m.to===lead(44).business_email)throw Object.assign(Error('temporary'),{responseCode:451});throw Error('unknown after DATA')}});
+ assert.equal((await db.execute("SELECT mail_state FROM outreach_companies WHERE domain='shop45.example'")).rows[0].mail_state,'uncertain');
+ assert.equal((await sendBatch(db,'live',smtp)).submitted,0);
+ await db.execute("UPDATE outreach_companies SET progress=json_set(progress,'$.retryAt',0) WHERE domain='shop44.example'");
+ assert.equal((await sendBatch(db,'live',smtp)).submitted,1);
 });

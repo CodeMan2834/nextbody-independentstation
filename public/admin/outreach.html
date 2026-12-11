@@ -18,11 +18,11 @@ const views=['客户总表','今日新增','待跟进','已发首封','已停联
 function pending(r){return !r.blocked && !['已关闭','已合作','暂缓'].includes(r.stage)&&r.due && r.due<=state.today}
 function filters(r){const w=workFilter(view,r);if(w!==null)return w;return view===views[1]?r.added===state.today:view===views[2]?pending(r):view===views[3]?!!r.message_id:view===views[4]?r.blocked:true}
 function go(v){view=v;$('q').value='';$('market').value='所有市场';$('stage').value='全部阶段';draw()}
-function tag(r){return '<span class="chip '+(r.blocked?'stop':r.message_id?'sent':'')+'">'+esc(r.blocked?'已停联':({queued:'已批准排队',sending:'提交中，请核实',uncertain:'投递待核实'}[r.mail_state]||r.stage))+'</span>'}
+function tag(r){return '<span class="chip '+(r.blocked?'stop':r.message_id?'sent':'')+'">'+esc(r.blocked?'已停联':({queued:r.automatic_first?'首封自动排队':'已批准排队',sending:'提交中，请核实',uncertain:'投递待核实'}[r.mail_state]||r.stage))+'</span>'}
 function nameBtn(r){return '<button class="name" data-domain="'+esc(r.domain)+'">'+esc(r.company)+'</button>'}
 function draw(){
  const all=state.items;
- $('mode').textContent=({off:'发信关闭',internal:'内部测试',live:'正式发信'}[state.mailMode]||'')+' · 双向邮箱同步 '+(dateText(state.lastSync)||'尚未同步')+(state.partial?' · 正在分批补齐':'');
+ $('mode').textContent=({off:'发信关闭',internal:'内部测试',live:'新增客户自动发首封 · 每批最多 10 家'}[state.mailMode]||'')+' · 双向邮箱同步 '+(dateText(state.lastSync)||'尚未同步')+(state.partial?' · 正在分批补齐':'');
  $('approve').disabled=!selection.size;$('approve').textContent='批准发送（'+selection.size+'）';$('sync').disabled=state.mailMode==='off';
  $('unassigned').innerHTML=mailboxReview();
  $('date').textContent=state.today+' · 北京时间';

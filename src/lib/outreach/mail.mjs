@@ -10,22 +10,41 @@ export const internalRecipient='825405532@qq.com';
 export function mailMode(){return ['internal','live'].includes(process.env.OUTREACH_MAIL_MODE)?process.env.OUTREACH_MAIL_MODE:'off'}
 function auth(){if(!process.env.OUTREACH_MAIL_PASSWORD)throw Error('邮箱尚未授权');return {user:account,pass:process.env.OUTREACH_MAIL_PASSWORD}}
 export async function drain(db,mode=mailMode(),transport=null){
- if(mode==='off')return 0;
+ return (await sendBatch(db,mode,transport)).submitted;
+}
+export async function sendBatch(db,mode=mailMode(),transport=null){
+ if(mode==='off')return {submitted:0,remaining:0};
+ const now=Date.now(),lease=String(now+120000);
+ const lock=await db.execute(statement("INSERT INTO outreach_sync VALUES('send-lock',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value WHERE CAST(value AS INTEGER)<?",lease,now));
+ if(!lock.rowsAffected)return {busy:true,submitted:0};
+ try{
+ await db.execute(statement("UPDATE outreach_companies SET mail_state='uncertain',revision=revision+1 WHERE mail_state='sending' AND json_extract(progress,'$.claimedAt')<?",now-120000));
+ const eligible="mail_state='queued' AND blocked=0 AND COALESCE(json_extract(progress,'$.retryAt'),0)<=? AND (?='live' OR email=?)";
  const smtp=transport||nodemailer.createTransport({host:'smtphz.qiye.163.com',port:Number(process.env.OUTREACH_SMTP_PORT||994),secure:true,name:'nexbodyfit.com',auth:auth(),connectionTimeout:7000,greetingTimeout:7000,socketTimeout:12000});
- const {rows}=await db.execute(statement("SELECT domain FROM outreach_companies WHERE mail_state='queued' AND blocked=0 AND (?='live' OR email=?) ORDER BY created_at LIMIT 10",mode,internalRecipient));
+ const {rows}=await db.execute(statement('SELECT domain FROM outreach_companies WHERE '+eligible+' ORDER BY created_at,rowid LIMIT 10',now,mode,internalRecipient));
  let count=0;
  for(const {domain} of rows){
- const claim=await db.execute(statement("UPDATE outreach_companies SET mail_state='sending',revision=revision+1 WHERE domain=? AND mail_state='queued' AND blocked=0 AND (?='live' OR email=?) RETURNING email,message_id,subject,body",domain,mode,internalRecipient));
+ if(Date.now()-now>30000)break;
+ const claim=await db.execute(statement("UPDATE outreach_companies SET mail_state='sending',progress=json_set(progress,'$.claimedAt',?,'$.attempt',coalesce(json_extract(progress,'$.attempt'),0)+1),revision=revision+1 WHERE domain=? AND "+eligible+" RETURNING email,message_id,subject,body,json_extract(progress,'$.attempt') attempt",Date.now(),domain,Date.now(),mode,internalRecipient));
  const r=claim.rows[0];if(!r)continue;
  try{
  const result=await smtp.sendMail({from:{name:'Ling Luo | NEXBODY',address:account},to:r.email,subject:r.subject,text:r.body,messageId:r.message_id,disableUrlAccess:true,disableFileAccess:true});
  if(!result.accepted?.length)throw Error('SMTP 未确认接受');
  const at=new Date().toISOString();
  await db.batch([statement("UPDATE outreach_companies SET mail_state='sent',submitted_at=?,progress=json_set(progress,'$.stage','待回复'),revision=revision+1 WHERE domain=? AND mail_state='sending'",at,domain),event(domain,'网易 SMTP 已接受首封邮件')],'write');count++;
- }catch{
+ }catch(e){
+ // A temporary rejection or failure before submission can be retried without duplicating delivery.
+ const retryable=(e.responseCode>=400&&e.responseCode<500)||['EDNS','ECONNECTION'].includes(e.code)&&e.command==='CONN';
+ if(retryable&&r.attempt<4){
+ await db.batch([statement("UPDATE outreach_companies SET mail_state='queued',progress=json_set(progress,'$.retryAt',?),revision=revision+1 WHERE domain=? AND mail_state='sending'",Date.now()+15*60000*r.attempt,domain),event(domain,'网易暂未接受投递，稍后自动重试')],'write');
+ continue;
+ }
  await db.batch([statement("UPDATE outreach_companies SET mail_state='uncertain',revision=revision+1 WHERE domain=? AND mail_state='sending'",domain),event(domain,'投递结果待核实，请核对邮件记录。系统已停止重试。')],'write');
  }
- }return count;
+ }
+ const remaining=(await db.execute(statement('SELECT count(*) n FROM outreach_companies WHERE '+eligible,Date.now(),mode,internalRecipient))).rows[0].n;
+ return {submitted:count,remaining:Number(remaining)};
+ }finally{await db.execute(statement("DELETE FROM outreach_sync WHERE key='send-lock' AND value=?",lease))}
 }
 async function syncFolder(client,db,path,direction,index,deadline){
  const box=await client.mailboxOpen(path,{readOnly:true});
