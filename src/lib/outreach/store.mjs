@@ -42,10 +42,55 @@ export function insertRow(r,p,mailState,created,{excludePriorContact=false}={}){
  return statement('INSERT INTO outreach_companies(domain,company,email,profile,progress,subject,body,mail_state,message_id,submitted_at,blocked,created_at) '+source+' ON CONFLICT DO NOTHING',
  r.domain,r.company,r.business_email?.toLowerCase()||null,JSON.stringify(profile),JSON.stringify(p),subject||'',body||'',mailState,r.message_id||null,r.submitted_at||null,Number(r.blocked||0),created,...(excludePriorContact?[r.business_email.toLowerCase()]:[]));
 }
+const intakeBatch=candidate.array().min(1).max(10);
+const dailyTarget=30;
+
+export async function intakeDirectory(db,mode,configured){
+ const day=today();
+ const [directory,counts]=await db.batch([
+   "SELECT domain,company,created_at AS added FROM outreach_companies WHERE json_extract(profile,'$.internal_probe') IS NULL ORDER BY company",
+   statement(`SELECT
+     count(*) FILTER (WHERE created_at=?) AS added,
+     count(*) FILTER (WHERE mail_state='sent' AND date(submitted_at,'+8 hours')=?) AS submitted,
+     count(*) FILTER (WHERE mail_state='queued' AND blocked=0) AS queued,
+     count(*) FILTER (WHERE mail_state='sending') AS sending,
+     count(*) FILTER (WHERE mail_state='uncertain') AS uncertain,
+     count(*) FILTER (WHERE blocked=1) AS blocked,
+     count(*) FILTER (WHERE json_extract(progress,'$.stage')='暂缓') AS paused,
+     count(*) FILTER (WHERE mail_state='sent') AS contacted,
+     (SELECT count(*) FROM outreach_received r JOIN outreach_companies c ON c.domain=r.domain
+       WHERE r.kind IN ('硬退信','退信通知') AND date(r.at,'+8 hours')=?
+       AND json_extract(c.profile,'$.internal_probe') IS NULL) AS returnsToday
+     FROM outreach_companies WHERE json_extract(profile,'$.internal_probe') IS NULL`,day,day,day)
+ ],'read');
+ const totals=counts.rows[0];
+ return {
+   companies:directory.rows,
+   status:{day,mode,automatic:mode==='live'&&configured,target:dailyTarget,
+     remaining:Math.max(0,dailyTarget-totals.added),...totals,checkedAt:new Date().toISOString()}
+ };
+}
+
+export async function checkIntake(db,data){
+ const entries=intakeBatch.parse(data);
+ const matches=await db.batch(entries.map(r=>statement(`
+   SELECT 1 FROM outreach_companies WHERE domain=? OR company=? OR email=?
+   UNION ALL SELECT 1 FROM outreach_mail_links WHERE lower(peer)=? LIMIT 1`,
+   r.domain,r.company,r.business_email,r.business_email.toLowerCase())),'read');
+ const accepted=new Set();
+ const rows=entries.map((r,i)=>{
+   const keys=['domain:'+r.domain,'company:'+r.company.replace(/[A-Z]/g,c=>c.toLowerCase()),'email:'+r.business_email.toLowerCase()];
+   const duplicate=matches[i].rows.length>0||keys.some(k=>accepted.has(k));
+   if(!duplicate)keys.forEach(k=>accepted.add(k));
+   return {row:i+1,duplicate};
+ });
+ return {rows,eligible:rows.filter(r=>!r.duplicate).length};
+}
+
 export async function registerIntake(db,data,automatic){
- const entries=candidate.array().min(1).max(10).parse(data),day=today();
+ const entries=intakeBatch.parse(data),day=today();
  const writes=entries.map(r=>{
-   if(!automatic)return insertRow({...r,added:day},freshProgress,'draft',day);
+   if(!automatic)return insertRow({...r,added:day},freshProgress,'draft',day,{excludePriorContact:true});
    return insertRow({...r,added:day,automatic_first:true,message_id:'<'+randomUUID()+'@nexbodyfit.com>'},freshProgress,'queued',day,{excludePriorContact:true});
  });
  const results=await db.batch(writes,'write');

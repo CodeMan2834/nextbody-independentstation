@@ -1,12 +1,205 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>候选客户录入 · NEXBODY</title>
-<style>body{max-width:750px;margin:6vh auto;padding:20px;font:16px/1.6 system-ui;color:#18384b;background:#f3f7f9}label,textarea{display:block}input,textarea,button{font:inherit;padding:8px}textarea{width:96%;min-height:230px}button{background:#104f58;color:white;border:0;border-radius:5px;margin:12px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere}summary{cursor:pointer}</style>
-<h1>候选客户录入</h1><p>每日目标约 30 家合格企业，每批最多提交 10 家。当日已有新增时只补足剩余数量。正式模式下，提交后系统自动去重，由 Ling 邮箱逐家发送首封邮件。</p>
-<form id="login"><label>录入密钥 <input type="password" autocomplete="off" required></label><button>连接录入工作区</button></form>
-<section hidden id="intake"><details><summary>已建档公司及域名</summary><pre id="directory"></pre></details>
-<form id="batch"><label>候选名单（JSON 数组）<textarea required placeholder='[{"domain":"…","company":"…","country":"…","business_email":"…","evidence_url":"https://…","contact_url":"https://…","evidence":"…","opening":"…","reviewed_on":"YYYY-MM-DD","subject":"…","body":"…"}]'></textarea></label><button>提交候选名单</button></form></section><p role="status" id="result"></p>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>候选客户录入 · NEXBODY</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6f8;color:#183449;font:15px/1.65 "Segoe UI","Microsoft YaHei",sans-serif}
+main,header>div{width:min(100% - 36px,1030px);margin:auto}
+header{background:#102b42;color:white}
+header>div,.row,.actions{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+header>div{min-height:62px;padding:10px 0}
+header b{font-size:21px;letter-spacing:-.7px}
+header span{font-size:13px;color:#c1d5df}
+main{padding:30px 0 64px}
+h1,h2,p{margin:0}
+h1{font-size:28px;letter-spacing:-.7px}
+h2{font-size:18px}
+.muted,small{color:#576f82;font-size:13px}
+section,details{padding:22px 26px;border:1px solid #d6e1e7;background:white;border-radius:12px;margin-top:18px}
+#login{max-width:500px;margin:54px auto 0}
+#login label{display:block;font-weight:600;margin:20px 0 8px}
+input,textarea,button{font:inherit;border-radius:7px;padding:9px 14px;color:inherit;border:1px solid #b9ccd6;background:white}
+input{min-width:0;flex:1}
+button{cursor:pointer;font-weight:600}
+button:disabled{cursor:wait;opacity:.55}
+button:hover{border-color:#0b796b;color:#096659}
+button.primary{color:white;background:#09695e;border-color:#09695e}
+button.primary:hover{background:#09564e}
+button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #1d97bf;outline-offset:3px}
+.status{font-size:13px;font-weight:600;background:#fff0da;color:#85471a;border-radius:6px;padding:5px 11px}
+.status.live{background:#def3eb;color:#126456}
+#refresh{padding:5px 14px;font-size:13px}
+.metrics{display:grid;grid-template-columns:1.4fr repeat(4,1fr);gap:18px;margin:22px 0}
+.metrics span,.metrics strong{display:block}
+.metrics span{font-size:14px;color:#526c7c}
+.metrics strong{font:600 32px/1.5 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+.metrics div:first-child strong{color:#087064}
+.metrics div{border-right:1px solid #e0e8ec}
+.metrics div:last-child{border:0}
+progress{width:82%;height:7px;display:block;accent-color:#0b796b}
+#summary{padding:11px 0;border-top:1px solid #e0e8ec}
+ul{margin:12px 0 0;padding-left:20px}
+li{margin:7px 0}
+li::marker{color:#0b796b}
+summary{cursor:pointer;font-weight:600}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:340px;overflow-y:auto;font-family:inherit;font-size:14px;line-height:1.8}
+textarea{display:block;background:#f7f9fb;width:100%;min-height:165px;resize:vertical;font:14px/1.6 Consolas,monospace;margin:14px 0}
+.actions{justify-content:flex-end}
+#result,#error,#checkResult{overflow-wrap:anywhere;font-weight:600;color:#086251}
+#error{color:#ab362e}
+#result:not(:empty),#error:not(:empty),#checkResult:not(:empty){padding:10px 0}
+@media(max-width:720px){
+ main{padding:20px 0}section,details{padding:16px}
+ h1{font-size:23px}.metrics{grid-template-columns:repeat(2,1fr);gap:12px}
+ .metrics div:first-child{grid-column:1/-1}.metrics div{border:0}.metrics strong{font-size:26px}
+ progress{width:100%}button{padding:9px 11px}#login{margin-top:24px}
+}
+</style>
+</head>
+<body>
+<header><div><b>NEXBODY</b><span>X60 海外业务 · 候选客户录入</span></div></header>
+<main>
+<div class="row"><h1>候选客户录入</h1><span id="connection" class="muted" role="status">正在连接…</span></div>
+<section id="login" hidden>
+<h2>连接录入工作区</h2>
+<form id="connect">
+<label for="secret">录入密钥</label>
+<div class="row"><input id="secret" type="password" autocomplete="off" required><button class="primary">连接录入工作区</button></div>
+</form>
+</section>
+<p role="alert" id="error"></p>
+<div id="intake" hidden>
+<section>
+<div class="row"><h2>今日进度</h2><div class="row"><span class="muted" id="updated"></span><button id="refresh">刷新</button></div></div>
+<div class="metrics">
+<div><span>今日新增 / 目标</span><strong id="added"></strong><progress id="meter" aria-label="今日完成进度"></progress></div>
+<div><span>还需补充（家）</span><strong id="remaining"></strong></div>
+<div><span>今日已发送（封）</span><strong id="submitted"></strong></div>
+<div><span>排队中（封）</span><strong id="queued"></strong></div>
+<div><span>投递待核实（封）</span><strong id="uncertain"></strong></div>
+</div>
+<p id="summary"></p>
+<p class="muted">按北京时间统计。已发送表示网易接受了首封邮件，可能包含此前排队的邮件。排队中和待核实为当前全部记录。</p>
+</section>
+<section>
+<div class="row"><h2>自动发信与拦截规则</h2><span id="mode" class="status"></span></div>
+<p id="coverage" class="muted"></p>
+<ul>
+<li><b>已建档和已联系</b>　公司名称、域名或邮箱任一匹配已有档案，或邮箱匹配已归档往来地址，系统跳过该条。</li>
+<li><b>禁联与暂缓</b>　已标记退订、拒绝或硬退信的档案禁止发信。已暂缓的档案不会因重复提交而重新排队。</li>
+<li><b>集团与别名</b>　同一集团使用不同名称、域名及邮箱时，请结合官网和下方目录核对，只保留一家。</li>
+</ul>
+</section>
+<details><summary>已建档公司及域名 <span id="size"></span></summary><pre id="directory"></pre></details>
+<section>
+<form id="batch">
+<div class="row"><h2><label for="candidates">候选名单（JSON 数组）</label></h2><span class="muted">每批最多 10 家，只补今日差额</span></div>
+<textarea id="candidates" required spellcheck="false" placeholder='[{"domain":"…","company":"…","country":"…","business_email":"…","evidence_url":"…","contact_url":"…","evidence":"…","opening":"…","reviewed_on":"YYYY-MM-DD","subject":"…","body":"…"}]'></textarea>
+<p id="checkResult" role="status"></p>
+<p class="muted" id="hint"></p>
+<div class="actions"><button type="button" id="check">仅检查</button><button id="submitBatch" class="primary">提交候选名单</button></div>
+</form>
+<p role="status" id="result"></p>
+</section>
+</div>
+</main>
 <script>
 const $=id=>document.getElementById(id);
-async function directory(){const r=await fetch('/api/outreach/directory',{cache:'no-store'});if(!r.ok)return;const d=await r.json();$('directory').textContent=d.companies.map(v=>v.company+' · '+v.domain).join('\n');$('login').hidden=true;$('intake').hidden=false}
-$('login').onsubmit=async e=>{e.preventDefault();const i=e.target.querySelector('input');const r=await fetch('/api/outreach/dot-login',{method:'POST',headers:{Authorization:'Bearer '+i.value}});i.value='';$('result').textContent=r.ok?'已连接':'录入授权失败';if(r.ok)await directory()};
-$('batch').onsubmit=async e=>{e.preventDefault();const i=e.target.querySelector('textarea');try{const r=await fetch('/api/outreach/intake',{method:'POST',headers:{'Content-Type':'application/json'},body:i.value});const d=await r.json();if(!r.ok)throw Error(d.error);$('result').textContent='已录入 '+d.inserted+' 家，已排队 '+d.queued+' 封，跳过重复或已联系 '+d.duplicates+' 家';i.value='';await directory()}catch(err){$('result').textContent=err.message}};directory();
-</script></html>
+const set=(id,value)=>{$(id).textContent=value};
+let requestId=0, busy=false;
+function render({companies,status:s}){
+ $('login').hidden=true;
+ $('intake').hidden=false;
+ set('connection','已连接 · 北京时间 '+s.day);
+ set('updated','更新于 '+new Date(s.checkedAt).toLocaleTimeString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false}));
+ set('added',s.added+' / '+s.target);
+ $('meter').max=s.target;
+ $('meter').value=s.added;
+ for(const k of ['remaining','submitted','queued','uncertain'])set(k,s[k]);
+ set('summary','正在发送 '+s.sending+' 封 · 今日收到退信通知 '+s.returnsToday+' 封');
+ set('coverage','全部档案 '+companies.length+' 家 · 已发送首封 '+s.contacted+' 家 · 已停联 '+s.blocked+' 家 · 暂缓 '+s.paused+' 家');
+ $('mode').classList.toggle('live',s.automatic);
+ const mode={off:'自动发信已关闭',internal:'内部测试模式',live:'发信配置不完整'};
+ set('mode',s.automatic?'Ling 自动发信已启用':mode[s.mode]);
+ set('hint','仅检查会核对重复和禁联记录，不入库、不发信。'+(s.automatic?'正式提交后，系统复核并由 Ling 逐家发送首封邮件。':s.mode==='live'?'请联系管理员检查发信配置。':'提交后保存为草稿。'));
+ $('submitBatch').disabled=busy||(s.mode==='live'&&!s.automatic);
+ set('size','（'+companies.length+' 家）');
+ set('directory',companies.map(v=>v.company+' · '+v.domain).join('\n'));
+}
+function disconnected(){
+ $('login').hidden=false;
+ $('intake').hidden=true;
+ set('connection','请连接录入工作区');
+ set('directory','');
+}
+async function directory(){
+ const id=++requestId;
+ try{
+   const r=await fetch('/api/outreach/directory',{cache:'no-store'});
+   if(id!==requestId)return;
+   if(r.status===401){disconnected();return}
+   if(!r.ok)throw Error();
+   const data=await r.json();
+   if(id===requestId)render(data);
+ }catch{
+   if(id!==requestId)return;
+   set('connection','进度更新失败，请刷新页面');
+   if($('intake').hidden)$('login').hidden=false;
+ }
+}
+$('connect').onsubmit=async e=>{
+ e.preventDefault();
+ const key=$('secret').value;
+ $('secret').value='';
+ try{
+   const r=await fetch('/api/outreach/dot-login',{method:'POST',headers:{Authorization:'Bearer '+key}});
+   if(!r.ok)throw Error('录入授权失败，请核对密钥');
+   set('error','');
+   await directory();
+ }catch(err){set('error',err.message)}
+};
+$('candidates').oninput=()=>{set('checkResult','');set('result','')};
+async function processList(preview){
+ if(busy)return;
+ const field=$('candidates');
+ if(!$('batch').reportValidity())return;
+ let entries;
+ try{entries=JSON.parse(field.value)}catch{set('checkResult','JSON 格式有误，请检查引号、逗号及括号。');return}
+ if(!Array.isArray(entries)||entries.length<1||entries.length>10){set('checkResult','每批请填写 1 至 10 家。');return}
+ busy=true;
+ field.readOnly=true;
+ $('check').disabled=$('submitBatch').disabled=true;
+ set('checkResult',preview?'检查中…':'正在提交…');
+ try{
+   const r=await fetch('/api/outreach/'+(preview?'intake-check':'intake'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(entries)});
+   if(r.status===401){disconnected();set('error','连接已过期，重新连接后可继续。');return}
+   const d=await r.json();
+   if(!r.ok)throw Error(d.error||'操作失败，请核对名单。');
+   if(preview){
+     const skipped=d.rows.filter(v=>v.duplicate).map(v=>v.row);
+     set('checkResult','可新增 '+d.eligible+' 家。'+(skipped.length?'第 '+skipped.join('、')+' 行匹配已有档案、往来邮箱或本批重复，将跳过。':'')+'本次仅检查。');
+   }else{
+     set('result','已录入 '+d.inserted+' 家，已排队 '+d.queued+' 封，跳过重复或已联系 '+d.duplicates+' 家。');
+     field.value='';
+     set('checkResult','');
+   }
+ }catch(err){set('checkResult',err.message+' 请核对当前进度后再操作。')}
+ finally{
+   busy=false;
+   field.readOnly=false;
+   $('check').disabled=$('submitBatch').disabled=false;
+   if(!preview)await directory();
+ }
+}
+$('batch').onsubmit=e=>{e.preventDefault();processList(false)};
+$('check').onclick=()=>processList(true);
+$('refresh').onclick=directory;
+setInterval(()=>{if(!document.hidden&&!busy&&!$('intake').hidden)directory()},60000);
+directory();
+</script>
+</body>
+</html>

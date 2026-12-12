@@ -4,7 +4,7 @@ import {internalTest} from '@/lib/outreach/internal-test.mjs';
 import {timingSafeEqual,createHash} from 'node:crypto';
 import {ADMIN_COOKIE,authorised} from '@/lib/analytics/session';
 import {adminSettings,localEditingAllowed} from '@/lib/admin-auth';
-import {database,statement,candidate,registerIntake,snapshot,update,enqueue,event} from '@/lib/outreach/store.mjs';
+import {database,statement,candidate,registerIntake,intakeDirectory,checkIntake,snapshot,update,enqueue,event} from '@/lib/outreach/store.mjs';
 import {drain,sendBatch,syncInbox,mailMode,internalRecipient} from '@/lib/outreach/mail.mjs';
 
 export const runtime='nodejs';
@@ -36,7 +36,7 @@ export async function GET(req,ctx){
  if(mailMode()==='off')return reply({state:'disabled'});
  await syncInbox(db);return reply({submitted:await drain(db)});
  }
- if(action==='directory')return reply({companies:(await db.execute("SELECT domain,company,created_at AS added FROM outreach_companies WHERE json_extract(profile,'$.internal_probe') IS NULL ORDER BY company")).rows});
+ if(action==='directory')return reply(await intakeDirectory(db,mailMode(),Boolean(process.env.OUTREACH_MAIL_PASSWORD)));
  return reply({...await snapshot(db),mailMode:mailMode(),internalRecipient});
  }catch{return reply({error:'拓客服务尚未配置或暂时不可用，请核对数据库及邮箱连接。'},503)}finally{db?.close()}
 }
@@ -49,20 +49,23 @@ export async function POST(req,ctx){
  const {operation}=await req.json();db=database();const result=await internalTest(db,token,operation);return result?reply(result):reply({},401);
  }catch{return reply({error:'内部收发测试未完成'},503)}finally{db?.close()}
  }
- const bearer=req.headers.has('authorization')&&action==='intake';
+ const intakeAction=action==='intake'||action==='intake-check';
+ const bearer=req.headers.has('authorization')&&intakeAction;
  if(!bearer&&!sameOrigin(req))return reply({},403);
  if(action==='dot-login'){
  if(!matches(req.headers.get('authorization')?.replace(/^Bearer /,''),process.env.OUTREACH_INTAKE_SECRET))return reply({error:'录入授权无效'},401);
  const response=reply({ok:true});response.cookies.set(dotCookie,process.env.OUTREACH_INTAKE_SECRET,{httpOnly:true,secure:true,sameSite:'strict',path:'/api/outreach',maxAge:30*86400});return response;
  }
- if(action==='intake'?!isDot(req):!await isAdmin(req))return reply({error:'请先登录'},401);
- if(!['intake','follow-up','approve','sync','assign','draft'].includes(action))return reply({},404);
+ if(intakeAction?!isDot(req):!await isAdmin(req))return reply({error:'请先登录'},401);
+ if(!intakeAction&&!['follow-up','approve','sync','assign','draft'].includes(action))return reply({},404);
  if(!req.headers.get('content-type')?.startsWith('application/json'))return reply({},415);
  let db;
  try{
  const bytes=await req.text();if(bytes.length>150000)return reply({},413);
  const data=JSON.parse(bytes);db=database();
+ if(action==='intake-check')return reply(await checkIntake(db,data));
  if(action==='intake'){
+ if(mailMode()==='live'&&!process.env.OUTREACH_MAIL_PASSWORD)return reply({error:'自动发信缺少邮箱配置，请联系管理员。'},503);
  const result=await registerIntake(db,data,mailMode()==='live');
  if(result.queued)after(async()=>{const queue=database();try{await sendBatch(queue)}finally{queue.close()}});
  return reply(result);
