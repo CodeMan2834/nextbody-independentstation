@@ -4,6 +4,7 @@ import {simpleParser} from 'mailparser';
 import {mailIndex,receive} from './conversation.mjs';
 export {receive} from './conversation.mjs';
 import {event,statement} from './store.mjs';
+import {marketHold} from './market-calendar.mjs';
 
 const account='Ling@nexbodyfit.com';
 export const internalRecipient='825405532@qq.com';
@@ -20,13 +21,26 @@ export async function sendBatch(db,mode=mailMode(),transport=null){
  try{
  await db.execute(statement("UPDATE outreach_companies SET mail_state='uncertain',revision=revision+1 WHERE mail_state='sending' AND json_extract(progress,'$.claimedAt')<?",now-120000));
  const eligible="mail_state='queued' AND blocked=0 AND COALESCE(json_extract(progress,'$.retryAt'),0)<=? AND (?='live' OR email=?)";
+ const fields="email,json_extract(profile,'$.country') country,json_extract(profile,'$.internal_probe') probe";
+ const open=(r,time)=>(mode==='internal'&&r.probe===1&&r.email===internalRecipient)||!marketHold(r.country,time);
+ // Filter before taking ten. The cron loop must stop when only deferred mail remains.
+ async function readyQueue(){
+   const at=Date.now();
+   const {rows}=await db.execute(statement('SELECT domain,'+fields+' FROM outreach_companies WHERE '+eligible+' ORDER BY created_at,rowid',at,mode,internalRecipient));
+   return rows.filter(r=>open(r,at));
+ }
+ const rows=await readyQueue();
+ if(!rows.length)return {submitted:0,remaining:0};
  const smtp=transport||nodemailer.createTransport({host:'smtphz.qiye.163.com',port:Number(process.env.OUTREACH_SMTP_PORT||994),secure:true,name:'nexbodyfit.com',auth:auth(),connectionTimeout:7000,greetingTimeout:7000,socketTimeout:12000});
- const {rows}=await db.execute(statement('SELECT domain FROM outreach_companies WHERE '+eligible+' ORDER BY created_at,rowid LIMIT 10',now,mode,internalRecipient));
  let count=0;
- for(const {domain} of rows){
+ for(const {domain} of rows.slice(0,10)){
  if(Date.now()-now>30000)break;
- const claim=await db.execute(statement("UPDATE outreach_companies SET mail_state='sending',progress=json_set(progress,'$.claimedAt',?,'$.attempt',coalesce(json_extract(progress,'$.attempt'),0)+1),revision=revision+1 WHERE domain=? AND "+eligible+" RETURNING email,message_id,subject,body,json_extract(progress,'$.attempt') attempt",Date.now(),domain,Date.now(),mode,internalRecipient));
+ const claim=await db.execute(statement("UPDATE outreach_companies SET mail_state='sending',progress=json_set(progress,'$.claimedAt',?,'$.attempt',coalesce(json_extract(progress,'$.attempt'),0)+1),revision=revision+1 WHERE domain=? AND "+eligible+" RETURNING "+fields+",message_id,subject,body,json_extract(progress,'$.attempt') attempt",Date.now(),domain,Date.now(),mode,internalRecipient));
  const r=claim.rows[0];if(!r)continue;
+ if(!open(r,Date.now())){
+   await db.execute(statement("UPDATE outreach_companies SET mail_state='queued',progress=json_remove(json_set(progress,'$.attempt',?), '$.claimedAt'),revision=revision+1 WHERE domain=? AND mail_state='sending'",r.attempt-1,domain));
+   continue;
+ }
  try{
  const result=await smtp.sendMail({from:{name:'Ling Luo | NEXBODY',address:account},to:r.email,subject:r.subject,text:r.body,messageId:r.message_id,disableUrlAccess:true,disableFileAccess:true});
  if(!result.accepted?.length)throw Error('SMTP 未确认接受');
@@ -42,8 +56,7 @@ export async function sendBatch(db,mode=mailMode(),transport=null){
  await db.batch([statement("UPDATE outreach_companies SET mail_state='uncertain',revision=revision+1 WHERE domain=? AND mail_state='sending'",domain),event(domain,'投递结果待核实，请核对邮件记录。系统已停止重试。')],'write');
  }
  }
- const remaining=(await db.execute(statement('SELECT count(*) n FROM outreach_companies WHERE '+eligible,Date.now(),mode,internalRecipient))).rows[0].n;
- return {submitted:count,remaining:Number(remaining)};
+ return {submitted:count,remaining:(await readyQueue()).length};
  }finally{await db.execute(statement("DELETE FROM outreach_sync WHERE key='send-lock' AND value=?",lease))}
 }
 async function syncFolder(client,db,path,direction,index,deadline){

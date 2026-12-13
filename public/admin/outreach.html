@@ -14,19 +14,19 @@
 <script>
 const $=id=>document.getElementById(id), esc=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const option=v=>'<option>'+esc(v)+'</option>', safeLink=(url,label)=>/^https:\/\//.test(url)?'<a href="'+esc(url)+'" target="_blank" rel="noopener">'+label+'</a>':'';
-const views=['客户总表','今日新增','待跟进','已发首封','已停联'];const selection=new Map();let state,view='销售待办',board=false,active;
+const views=['客户总表','今日新增','待跟进','已发首封','已停联','发信顺延'];const selection=new Map();let state,view='销售待办',board=false,active;
 function pending(r){return !r.blocked && !['已关闭','已合作','暂缓'].includes(r.stage)&&r.due && r.due<=state.today}
-function filters(r){const w=workFilter(view,r);if(w!==null)return w;return view===views[1]?r.added===state.today:view===views[2]?pending(r):view===views[3]?!!r.message_id:view===views[4]?r.blocked:true}
+function filters(r){const w=workFilter(view,r);if(w!==null)return w;return view===views[1]?r.added===state.today:view===views[2]?pending(r):view===views[3]?!!r.message_id:view===views[4]?r.blocked:view===views[5]?!!r.marketHold:true}
 function go(v){view=v;$('q').value='';$('market').value='所有市场';$('stage').value='全部阶段';draw()}
-function tag(r){return '<span class="chip '+(r.blocked?'stop':r.message_id?'sent':'')+'">'+esc(r.blocked?'已停联':({queued:r.automatic_first?'首封自动排队':'已批准排队',sending:'提交中，请核实',uncertain:'投递待核实'}[r.mail_state]||r.stage))+'</span>'}
+function tag(r){return '<span class="chip '+(r.blocked?'stop':r.message_id?'sent':'')+'">'+esc(r.blocked?'已停联':({queued:r.marketHold||(r.automatic_first?'首封自动排队':'已批准排队'),sending:'提交中，请核实',uncertain:'投递待核实'}[r.mail_state]||r.stage))+'</span>'}
 function nameBtn(r){return '<button class="name" data-domain="'+esc(r.domain)+'">'+esc(r.company)+'</button>'}
 function draw(){
  const all=state.items;
- $('mode').textContent=({off:'发信关闭',internal:'内部测试',live:'新增客户自动发首封 · 每批最多 10 家'}[state.mailMode]||'')+' · 双向邮箱同步 '+(dateText(state.lastSync)||'尚未同步')+(state.partial?' · 正在分批补齐':'');
+ $('mode').textContent=({off:'发信关闭',internal:'内部测试',live:'按客户当地工作日发送首封 · 每批最多 10 家'}[state.mailMode]||'')+' · 双向邮箱同步 '+(dateText(state.lastSync)||'尚未同步')+(state.partial?' · 正在分批补齐':'');
  $('approve').disabled=!selection.size;$('approve').textContent='批准发送（'+selection.size+'）';$('sync').disabled=state.mailMode==='off';
  $('unassigned').innerHTML=mailboxReview();
  $('date').textContent=state.today+' · 北京时间';
- $('nav').innerHTML=[...workViews,...views].map(v=>'<button class="'+(view===v?'on':'')+'" data-view="'+v+'">'+v+'</button>').join('');
+ $('nav').innerHTML=[...workViews,...views].map(v=>'<button class="'+(view===v?'on':'')+'" data-view="'+v+'">'+v+(v==='发信顺延'?'（'+all.filter(r=>r.marketHold).length+'）':'')+'</button>').join('');
  const metrics=[[all.filter(waiting).length,'客户来信待我方回复','待我方回复'],[all.filter(pending).length,'今天到期及逾期','待跟进'],[all.filter(openMeeting).length,'约谈线索及待开会议','会议与碰面'],[all.filter(needsPlan).length,'跟进安排待补全','待安排跟进']];
  $('metrics').innerHTML=metrics.map(([v,s,target])=>'<button data-view="'+target+'"><b>'+v+'</b><span>'+s+'</span></button>').join('');
  let list=all.filter(r=>filters(r)&&($('market').value==='所有市场'||r.country.includes($('market').value))&&($('stage').value==='全部阶段'||r.stage===$('stage').value)&&[r.company,r.domain,r.business_email||''].join(' ').toLowerCase().includes($('q').value.trim().toLowerCase()));
@@ -37,7 +37,7 @@ function draw(){
  if(view===views[2]) list.sort((a,b)=>a.due.localeCompare(b.due));
  $('view').textContent=view;$('n').textContent=list.length+' 家';$('layout').textContent=board?'列表视图':'阶段视图';
  if(!list.length){$('results').innerHTML='<div class="empty">'+(view===views[2]?'当前没有到期跟进。可在客户档案中指定下一步和日期。':'没有符合当前筛选条件的客户。')+'</div>';return}
- if(board){$('results').innerHTML='<div class="lanes">'+state.stages.map(s=>{const group=list.filter(r=>r.stage===s);return '<section class="lane"><h3>'+s+' · '+group.length+'</h3>'+group.map(r=>'<button class="tile" data-domain="'+esc(r.domain)+'"><b>'+esc(r.company)+'</b><small>'+esc(r.country)+' · '+esc(r.blocked?'已停联':r.action||r.feedback)+'</small></button>').join('')+'</section>'}).join('')+'</div>';return}
+ if(board){$('results').innerHTML='<div class="lanes">'+state.stages.map(s=>{const group=list.filter(r=>r.stage===s);return '<section class="lane"><h3>'+s+' · '+group.length+'</h3>'+group.map(r=>'<button class="tile" data-domain="'+esc(r.domain)+'"><b>'+esc(r.company)+'</b><small>'+esc(r.country)+' · '+esc(r.blocked?'已停联':r.marketHold||r.action||r.feedback)+'</small></button>').join('')+'</section>'}).join('')+'</div>';return}
  $('results').innerHTML='<div class="tablewrap"><table><thead><tr><th>企业 / 市场</th><th>沟通状态 / 阶段</th><th>客户反馈</th><th>下一步 / 日期</th><th>负责人</th></tr></thead><tbody>'+list.map(r=>'<tr><td>'+(eligible(r)?'<input type="checkbox" aria-label="选择 '+esc(r.company)+'" data-pick="'+esc(r.domain)+'" '+(selection.has(r.domain)?'checked':'')+'>':'')+nameBtn(r)+'<small>'+esc(r.country)+' · '+esc(r.domain)+'</small></td><td><span class="turn '+(waiting(r)?'mine':'')+'">'+esc(r.conversation)+'</span>'+tag(r)+'</td><td>'+esc(r.feedback)+'</td><td>'+esc(meetingText(r.meeting)||(r.meetingHint?'邮件提及约谈 · 待核实':'')||r.action||'待安排')+'<small class="'+(pending(r)?'due':'')+'">'+esc(r.due||'')+'</small></td><td>'+esc(r.owner||'待分配')+'</td></tr>').join('')+'</tbody></table></div>';
 }
 function dateText(d){if(!d)return '';return new Date(d).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false})}
@@ -45,7 +45,7 @@ function item(domain){
  const r=state.items.find(x=>x.domain===domain);if(!r)return;active=r;$('title').textContent=r.company;
  const events=[...r.log];if(r.submitted_at)events.push({at:r.submitted_at,summary:'网易 SMTP '+(r.smtp==='accepted'?'已接受首封邮件':r.smtp)+' · '+r.business_email});events.sort((a,b)=>b.at.localeCompare(a.at));
  $('body').innerHTML='<p><b>'+esc(r.conversation)+'</b>　'+tag(r)+'　'+esc(r.country)+' · '+esc(r.business_email||'待核实邮箱')+'</p><small>客户最近来信 '+esc(dateText(r.lastInbound)||'—')+'　销售最近跟进 '+esc(dateText(r.lastOutbound)||'—')+'</small><h3>为什么联系</h3><p>'+esc(r.evidence)+'</p>'+safeLink(r.evidence_url,'查看官网依据')+'　'+safeLink(r.contact_url,'联系入口')+
- (r.subject?'<details><summary>查看'+(r.message_id?'已发邮件':'待审草稿')+'</summary><strong>'+esc(r.subject)+'</strong><pre>'+esc(r.body)+'</pre></details>':'')+
+ (r.subject?'<details><summary>查看'+(r.message_id?'已发邮件':r.mail_state==='queued'?'排队邮件':'待审草稿')+'</summary><strong>'+esc(r.subject)+'</strong><pre>'+esc(r.body)+'</pre></details>':'')+
  (r.mail_state==='draft'&&!r.blocked?'<details><summary>编辑首封草稿</summary><form id="draft"><label>邮件主题<input class="field" name="subject" maxlength="220" required></label><label>正文<textarea class="field" name="body" maxlength="8000" required></textarea></label><button class="btn">保存草稿</button></form></details>':'')+
  '<h3>跟进记录</h3><form id="edit"><div class="grid"><label>销售阶段<select class="field" name="stage">'+state.stages.map(option).join('')+'</select></label><label>反馈类型<select class="field" name="feedback">'+state.feedback.map(option).join('')+'</select></label><label>负责人<input class="field" name="owner" maxlength="100"></label><label>跟进日期<input class="field" type="date" name="due"></label><label class="wide">下一步行动<input class="field" name="action" maxlength="500" placeholder="例如：发送演示资料并约时间"></label><label class="wide">本次沟通摘要<textarea class="field" rows="2" name="note" maxlength="4000" placeholder="记录对方原意或本次联系结果"></textarea></label></div><small>退订或硬退信将停止该企业后续邮件触达。</small><div class="savebar"><span id="error" role="alert"></span><button class="btn primary">保存跟进</button></div></form><h3>活动时间线</h3>'+
  events.map(e=>'<div class="event"><small>'+esc(dateText(e.at))+(e.peer?' · '+esc(e.peer):'')+'</small>'+esc(e.summary)+'</div>').join('')+'<div class="event"><small>'+esc(r.added||r.reviewed_on)+'</small>'+esc(r.added?'新增候选并核对官网':'历史候选 · 资料核查')+'</div>';
@@ -65,7 +65,7 @@ async function load(){
 }
 function eligible(r){return state.mailMode!=='off'&&(state.mailMode!=='internal'||r.business_email?.toLowerCase()===state.internalRecipient)&&r.mail_state==='draft'&&!r.blocked&&r.stage==='待审核'&&r.body&&r.business_email}
 async function post(path,data){const r=await fetch('/api/outreach/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const d=await r.json();if(!r.ok)throw Error(d.error||'操作失败');return d}
-$('approve').onclick=async()=>{const list=[...selection.values()];if(!list.length||!confirm('批准以下 '+list.length+' 封首封邮件并交给网易发送？'+String.fromCharCode(10)+list.map(r=>r.company+' · '+r.business_email).join(String.fromCharCode(10))))return;try{$('approve').disabled=true;await post('approve',list.map(r=>({domain:r.domain,version:r.version})));await load();$('notice').textContent='已批准，刷新可查看投递状态。'}catch(e){$('notice').textContent=e.message;await load()}};
+$('approve').onclick=async()=>{const list=[...selection.values()];if(!list.length||!confirm('批准以下 '+list.length+' 封首封邮件按客户当地工作日排队发送？'+String.fromCharCode(10)+list.map(r=>r.company+' · '+r.business_email).join(String.fromCharCode(10))))return;try{$('approve').disabled=true;await post('approve',list.map(r=>({domain:r.domain,version:r.version})));await load();$('notice').textContent='已批准，刷新可查看投递状态。'}catch(e){$('notice').textContent=e.message;await load()}};
 $('sync').onclick=async()=>{try{$('sync').disabled=true;const s=await post('sync',{});await load();$('notice').textContent=s.busy?'已有同步正在运行，请稍后刷新':s.partial?'部分历史已同步，可再次点击继续':'收件箱和已发送均已同步'}catch(e){$('notice').textContent=e.message}finally{$('sync').disabled=state.mailMode==='off'}};
 document.addEventListener('change',e=>{if(e.target.dataset.pick){const d=e.target.dataset.pick;if(e.target.checked)selection.set(d,state.items.find(x=>x.domain===d));else selection.delete(d);draw()}});
 document.addEventListener('click',async e=>{if(e.target.dataset.match!==undefined){const i=e.target.dataset.match;const domain=$('match-'+i).value;if(domain)try{await post('assign',{id:state.unmatched[i].id,domain});await load()}catch(err){$('notice').textContent=err.message}return}const b=e.target.closest('[data-view],[data-domain]');if(b)b.dataset.view?go(b.dataset.view):item(b.dataset.domain)});

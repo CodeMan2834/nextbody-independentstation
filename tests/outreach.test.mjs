@@ -5,8 +5,26 @@ import {createClient} from '@libsql/client';
 import {simpleParser} from 'mailparser';
 import {candidate,registerIntake,checkIntake,intakeDirectory,today,enqueue,freshProgress,insertRow,snapshot,update} from '../src/lib/outreach/store.mjs';
 import {drain,sendBatch,receive} from '../src/lib/outreach/mail.mjs';
+import {marketHold} from '../src/lib/outreach/market-calendar.mjs';
+
+test('market calendars use local dates, observed holidays and all declared markets',()=>{
+ const hold=(market,ts)=>marketHold(market,Date.parse(ts+'Z'));
+ assert.match(hold('沙特','2026-12-10T21:01'),/周末/);
+ assert.equal(hold('阿联酋','2026-12-10T21:01'),null);
+ assert.equal(hold('KSA','2026-12-13T08:00'),null);
+ assert.match(hold('沙特、阿联酋','2026-12-13T08:00'),/周末/);
+ assert.match(hold('UAE / Saudi Arabia','2026-12-11T08:00'),/周末/);
+ assert.match(hold('英国','2026-12-28T08:00'),/节假日/);
+ assert.match(hold('United Kingdom','2026-07-03T23:01'),/周末/);
+ assert.match(hold('Russia','2026-12-18T12:01'),/周末/);
+ assert.match(hold('Singapore','2026-12-31T16:01'),/节假日/);
+ assert.match(hold('英国','2026-12-24T23:59'),/跨日/);
+ assert.match(hold('GB','2030-01-01T01:00'),/待更新/);
+ for(const market of ['Middle East','','Oman / Unknown',null])assert.equal(marketHold(market),'市场待核实');
+});
 
 test('intake, exact draft approval, restricted delivery and reply attribution',async t=>{
+ t.mock.timers.enable({apis:['Date'],now:Date.parse('2026-12-11T08:00Z')});
  const db=createClient({url:'file::memory:?cache=shared'});
  t.after(()=>db.close());
  await db.executeMultiple(readFileSync(new URL('../db/outreach.sql',import.meta.url),'utf8'));
@@ -17,6 +35,8 @@ test('intake, exact draft approval, restricted delivery and reply attribution',a
  await approve();await assert.rejects(approve);
  let submitted=0;const smtp={async sendMail(m){submitted++;assert.equal(m.text,r.body);return {accepted:[r.business_email]}}};
  assert.equal(await drain(db,'internal',smtp),0);
+ assert.equal(await drain(db,'live',smtp),0);
+ t.mock.timers.setTime(Date.parse('2026-12-13T08:00Z'));
  assert.equal(await drain(db,'live',smtp),1);assert.equal(await drain(db,'live',smtp),0);assert.equal(submitted,1);
  let item=(await snapshot(db)).items[0];assert.equal(item.stage,'待回复');
  const raw=Buffer.from('From: buyer@qa.example\r\nTo: Ling@nexbodyfit.com\r\nSubject: Re: NEXBODY X60 demo\r\nIn-Reply-To: '+item.message_id+'\r\nMessage-ID: <response@qa.example>\r\n\r\nPlease unsubscribe.');
@@ -58,6 +78,7 @@ test('two-way correspondence, system notices, handoffs and meeting history',asyn
 });
 
 test('Dot intake sends only new first emails, serial batches of ten, and isolates uncertain delivery',async t=>{
+ t.mock.timers.enable({apis:['Date'],now:Date.parse('2026-12-15T08:00Z')});
  const db=createClient({url:'file::memory:?cache=shared'});t.after(()=>db.close());
  await db.executeMultiple(readFileSync(new URL('../db/outreach.sql',import.meta.url),'utf8'));
  await db.executeMultiple('DELETE FROM outreach_mail_links; DELETE FROM outreach_received; DELETE FROM outreach_history; DELETE FROM outreach_companies; DELETE FROM outreach_sync;');
@@ -104,5 +125,29 @@ test('Dot intake sends only new first emails, serial batches of ten, and isolate
  assert.equal(afterFailure.status.automatic,false);
  assert.equal((await sendBatch(db,'live',smtp)).submitted,0);
  await db.execute("UPDATE outreach_companies SET progress=json_set(progress,'$.retryAt',0) WHERE domain='shop44.example'");
+ t.mock.timers.setTime(Date.parse('2026-12-18T08:00Z'));
+ assert.deepEqual(await sendBatch(db,'live',smtp),{submitted:0,remaining:0});
+ t.mock.timers.setTime(Date.parse('2026-12-20T08:00Z'));
  assert.equal((await sendBatch(db,'live',smtp)).submitted,1);
+
+ // A full batch on holiday must not starve an open market behind it.
+ t.mock.timers.setTime(Date.parse('2026-12-28T08:00Z'));
+ const uk=Array.from({length:10},(_,i)=>({...lead(100+i),country:'UK'}));
+ const unknown={...lead(201),country:'Europe'};
+ const check=await checkIntake(db,[uk[0],unknown,lead(200)]);
+ assert.match(check.rows[0].hold,/节假日/);
+ assert.equal(check.rows[1].hold,'市场待核实');
+ assert.equal(check.rows[2].hold,null);
+ await registerIntake(db,uk,true);
+ await registerIntake(db,[unknown,lead(200)],true);
+ assert.deepEqual(await sendBatch(db,'live',smtp),{submitted:1,remaining:0});
+ assert.ok(delivered.has(lead(200).business_email));
+ assert.equal((await intakeDirectory(db,'live',true)).status.deferred,11);
+ assert.equal((await snapshot(db)).items.filter(i=>i.marketHold).length,11);
+ assert.deepEqual(await sendBatch(db,'live',smtp),{submitted:0,remaining:0});
+ t.mock.timers.setTime(Date.parse('2026-12-29T08:00Z'));
+ assert.deepEqual(await sendBatch(db,'live',smtp),{submitted:10,remaining:0});
+ assert.deepEqual(await sendBatch(db,'live',smtp),{submitted:0,remaining:0});
+ assert.equal((await intakeDirectory(db,'live',true)).status.deferred,1);
+ assert.ok(!delivered.has(unknown.business_email));
 });

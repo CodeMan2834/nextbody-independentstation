@@ -91,6 +91,7 @@ textarea{display:block;background:#f7f9fb;width:100%;min-height:165px;resize:ver
 <ul>
 <li><b>已建档和已联系</b>　公司名称、域名或邮箱任一匹配已有档案，或邮箱匹配已归档往来地址，系统跳过该条。</li>
 <li><b>禁联与暂缓</b>　已标记退订、拒绝或硬退信的档案禁止发信。已暂缓的档案不会因重复提交而重新排队。</li>
+<li><b>当地工作日</b>　每天照常录入，周末、节假日及补休自动顺延，计入新增，无需重交。请填收件人所在国家或两位国家代码。多个市场须同时为工作日，无法识别时暂停发送。</li>
 <li><b>集团与别名</b>　同一集团使用不同名称、域名及邮箱时，请结合官网和下方目录核对，只保留一家。</li>
 </ul>
 </section>
@@ -120,12 +121,12 @@ function render({companies,status:s}){
  $('meter').max=s.target;
  $('meter').value=s.added;
  for(const k of ['remaining','submitted','queued','uncertain'])set(k,s[k]);
- set('summary','正在发送 '+s.sending+' 封 · 今日收到退信通知 '+s.returnsToday+' 封');
+ set('summary','排队中含顺延 '+s.deferred+' 封 · 正在发送 '+s.sending+' 封 · 今日收到退信通知 '+s.returnsToday+' 封');
  set('coverage','全部档案 '+companies.length+' 家 · 已发送首封 '+s.contacted+' 家 · 已停联 '+s.blocked+' 家 · 暂缓 '+s.paused+' 家');
  $('mode').classList.toggle('live',s.automatic);
  const mode={off:'自动发信已关闭',internal:'内部测试模式',live:'发信配置不完整'};
  set('mode',s.automatic?'Ling 自动发信已启用':mode[s.mode]);
- set('hint','仅检查会核对重复和禁联记录，不入库、不发信。'+(s.automatic?'正式提交后，系统复核并由 Ling 逐家发送首封邮件。':s.mode==='live'?'请联系管理员检查发信配置。':'提交后保存为草稿。'));
+ set('hint','仅检查可预览重复、禁联和顺延情况，不入库、不发信。'+(s.automatic?'正式提交后，系统复核名单，由 Ling 按客户当地工作日发送首封。':s.mode==='live'?'请联系管理员检查发信配置。':'提交后保存为草稿。'));
  $('submitBatch').disabled=busy||(s.mode==='live'&&!s.automatic);
  set('size','（'+companies.length+' 家）');
  set('directory',companies.map(v=>v.company+' · '+v.domain).join('\n'));
@@ -181,7 +182,8 @@ async function processList(preview){
    if(!r.ok)throw Error(d.error||'操作失败，请核对名单。');
    if(preview){
      const skipped=d.rows.filter(v=>v.duplicate).map(v=>v.row);
-     set('checkResult','可新增 '+d.eligible+' 家。'+(skipped.length?'第 '+skipped.join('、')+' 行匹配已有档案、往来邮箱或本批重复，将跳过。':'')+'本次仅检查。');
+     const held=d.rows.filter(v=>v.hold).map(v=>'第 '+v.row+' 行 · '+v.hold);
+     set('checkResult','可新增 '+d.eligible+' 家。'+(held.length?'当前顺延 '+held.join('，')+'。':'')+(skipped.length?'第 '+skipped.join('、')+' 行匹配已有档案、往来邮箱或本批重复，将跳过。':'')+'本次仅检查。');
    }else{
      set('result','已录入 '+d.inserted+' 家，已排队 '+d.queued+' 封，跳过重复或已联系 '+d.duplicates+' 家。');
      field.value='';

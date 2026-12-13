@@ -1,6 +1,7 @@
 import { createClient } from '@libsql/client';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
+import {marketHold} from './market-calendar.mjs';
 
 export const stages = ['待审核','待回复','回复待处理','洽谈中','演示','报价','已合作','暂缓','已关闭'];
 export const feedback = ['未记录','有兴趣','转介绍','询价','稍后联系','拒绝','退订','硬退信','自动回复'];
@@ -47,7 +48,7 @@ const dailyTarget=30;
 
 export async function intakeDirectory(db,mode,configured){
  const day=today();
- const [directory,counts]=await db.batch([
+ const [directory,counts,queue]=await db.batch([
    "SELECT domain,company,created_at AS added FROM outreach_companies WHERE json_extract(profile,'$.internal_probe') IS NULL ORDER BY company",
    statement(`SELECT
      count(*) FILTER (WHERE created_at=?) AS added,
@@ -61,12 +62,14 @@ export async function intakeDirectory(db,mode,configured){
      (SELECT count(*) FROM outreach_received r JOIN outreach_companies c ON c.domain=r.domain
        WHERE r.kind IN ('硬退信','退信通知') AND date(r.at,'+8 hours')=?
        AND json_extract(c.profile,'$.internal_probe') IS NULL) AS returnsToday
-     FROM outreach_companies WHERE json_extract(profile,'$.internal_probe') IS NULL`,day,day,day)
+     FROM outreach_companies WHERE json_extract(profile,'$.internal_probe') IS NULL`,day,day,day),
+   "SELECT json_extract(profile,'$.country') country,count(*) n FROM outreach_companies WHERE mail_state='queued' AND blocked=0 AND json_extract(profile,'$.internal_probe') IS NULL GROUP BY country"
  ],'read');
  const totals=counts.rows[0];
+ const deferred=queue.rows.reduce((n,r)=>n+(marketHold(r.country)?r.n:0),0);
  return {
    companies:directory.rows,
-   status:{day,mode,automatic:mode==='live'&&configured,target:dailyTarget,
+   status:{day,mode,deferred,automatic:mode==='live'&&configured,target:dailyTarget,
      remaining:Math.max(0,dailyTarget-totals.added),...totals,checkedAt:new Date().toISOString()}
  };
 }
@@ -82,7 +85,7 @@ export async function checkIntake(db,data){
    const keys=['domain:'+r.domain,'company:'+r.company.replace(/[A-Z]/g,c=>c.toLowerCase()),'email:'+r.business_email.toLowerCase()];
    const duplicate=matches[i].rows.length>0||keys.some(k=>accepted.has(k));
    if(!duplicate)keys.forEach(k=>accepted.add(k));
-   return {row:i+1,duplicate};
+   return {row:i+1,duplicate,hold:duplicate?null:marketHold(r.country)};
  });
  return {rows,eligible:rows.filter(r=>!r.duplicate).length};
 }
@@ -108,6 +111,7 @@ export async function snapshot(db){
  const items=records.filter(r=>!JSON.parse(r.profile).internal_probe).map(r=>({...JSON.parse(r.profile),...JSON.parse(r.progress),version:r.revision,subject:r.subject,body:r.body,
  message_id:r.mail_state==='sent'?r.message_id:null,submitted_at:r.submitted_at,smtp:r.mail_state==='sent'?'accepted':null,blocked:r.blocked,mail_state:r.mail_state,log:history.get(r.domain)||[]}));
  for(const item of items){
+   item.marketHold=item.mail_state==='queued'&&!item.blocked?marketHold(item.country):null;
    const incoming=item.log.find(e=>['收到回信','历史回信'].includes(e.kind));
    const outgoing=item.log.find(e=>e.kind==='销售已回信');
    const lastTouch=[outgoing?.at,item.lastPersonalAt].filter(Boolean).sort().at(-1);
