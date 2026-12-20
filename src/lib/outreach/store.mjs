@@ -135,6 +135,10 @@ export async function update(db,data){
  const tx=await db.transaction('write');
  try{
  const old=JSON.parse((await tx.execute(statement('SELECT progress FROM outreach_companies WHERE domain=?',domain))).rows[0]?.progress||'{}');
+ if(process.env.CRM_TEAM_ENABLED==='true'&&old.owner!==p.owner&&(await tx.execute("SELECT 1 FROM sqlite_master WHERE name='crm_record' AND type='table'")).rows.length){
+   const linked=await tx.execute(statement("SELECT 1 FROM crm_record WHERE kind='customers' AND ident=?",domain));
+   if(linked.rows.length)throw Error('此客户已纳入 CRM，请在团队空间转交负责人。');
+ }
  const res=await tx.execute(statement("UPDATE outreach_companies SET progress=json_patch(progress,?),blocked=MAX(blocked,?),mail_state=CASE WHEN mail_state='queued' AND (coalesce(json_extract(profile,'$.automatic_first'),0)=0 OR ? OR ?<>'待审核') THEN 'draft' ELSE mail_state END,revision=revision+1 WHERE domain=? AND revision=?",JSON.stringify(p),Number(stop),Number(stop),p.stage,domain,version));
  if(!res.rowsAffected)throw Error('记录已更新，请刷新');
  await tx.execute(event(domain,[old.owner!==p.owner?'负责人 '+(old.owner||'待分配')+' → '+(p.owner||'待分配'):'',contactMethod,p.stage,p.feedback,p.action,p.due,JSON.stringify(p.meeting)!==JSON.stringify(old.meeting)&&p.meeting?'会议 '+[p.meeting.status,p.meeting.when,p.meeting.mode,p.meeting.place,p.meeting.outcome].filter(Boolean).join(' · '):'',note].filter(Boolean).join(' · ')));await tx.commit();
@@ -144,7 +148,7 @@ export async function enqueue(db,selection){
  const tx=await db.transaction('write');
  try{
  for(const r of approvals.parse(selection)){
- const res=await tx.execute(statement("UPDATE outreach_companies SET mail_state='queued',message_id=?,revision=revision+1 WHERE domain=? AND revision=? AND mail_state='draft' AND blocked=0 AND email IS NOT NULL AND body<>'' AND subject<>'' AND json_extract(progress,'$.stage')='待审核'",'<'+randomUUID()+'@nexbodyfit.com>',r.domain,r.version));
+ const res=await tx.execute(statement("UPDATE outreach_companies SET mail_state='queued',message_id=?,revision=revision+1 WHERE domain=? AND revision=? AND mail_state='draft' AND blocked=0 AND email IS NOT NULL AND body<>'' AND subject<>'' AND json_extract(progress,'$.stage')='待审核' AND coalesce(json_extract(progress,'$.crmPublic'),0)=0",'<'+randomUUID()+'@nexbodyfit.com>',r.domain,r.version));
  if(!res.rowsAffected)throw Error('名单状态已变化，请刷新后重新审核');
  await tx.execute(event(r.domain,'销售已审核首封并加入发信队列'));
  }await tx.commit();

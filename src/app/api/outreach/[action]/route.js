@@ -25,6 +25,10 @@ export async function GET(req,ctx){
  const cron=action==='scheduled';
  if(['mail-sync','send-batch'].includes(action)){
  if(!await scheduledMailAllowed(req.headers.get('authorization')?.replace(/^Bearer /,''),action))return reply({},401);
+ if(action==='mail-sync'&&process.env.CRM_TEAM_ENABLED==='true')after(async()=>{
+   try{const {reconcile}=await import('@/lib/crm/service.mjs');await reconcile(true)}
+   catch{console.warn('CRM reminder reconciliation deferred')}
+ });
  let client;try{if(mailMode()==='off')return reply({state:'disabled'});client=database();return reply(action==='send-batch'?await sendBatch(client):await syncInbox(client))}catch{return reply({error:'邮箱同步失败'},503)}finally{client?.close()}
  }
  if(cron?!matches(req.headers.get('authorization')?.replace(/^Bearer /,''),process.env.CRON_SECRET):action==='directory'?!isDot(req):!await isAdmin(req))return reply({error:'请先登录'},401);
@@ -101,7 +105,7 @@ export async function POST(req,ctx){
  return reply({ok:true});
  }catch(e){
  if(e?.name==='ZodError'||e instanceof SyntaxError)return reply({error:'字段不完整或格式无效'},400);
- if(['记录已更新，请刷新','名单状态已变化，请刷新后重新审核'].includes(e.message))return reply({error:e.message},409);
+ if(['记录已更新，请刷新','名单状态已变化，请刷新后重新审核','此客户已纳入 CRM，请在团队空间转交负责人。'].includes(e.message))return reply({error:e.message},409);
  return reply({error:'操作未完成，请刷新状态并核对服务配置。'},503);
  }finally{db?.close()}
 }

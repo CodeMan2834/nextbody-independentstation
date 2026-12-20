@@ -1,0 +1,400 @@
+.desk {
+  --desk-pad: clamp(16px, 1.7vw, 24px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 18px;
+}
+.desk > section {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+  box-shadow: var(--lift);
+  padding: 0 var(--desk-pad) 5px;
+}
+.desk > section > header,
+.desk-tabs,
+.desk-tabs button,
+.desk-row {
+  display: flex;
+  align-items: center;
+}
+.desk > section > header {
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+.desk > section > header > svg {
+  color: var(--accent);
+}
+.desk > section > header b {
+  font-size: 16px;
+  font-weight: 650;
+}
+.desk > section > header small {
+  color: var(--muted);
+  font-size: 12px;
+  margin-right: auto;
+}
+.desk > section > p {
+  color: #4c5871;
+  font-size: 13px;
+  line-height: 1.8;
+  margin: 15px 0;
+}
+.desk > section > p + p {
+  margin-top: 0;
+}
+.desk-tabs {
+  gap: clamp(14px, 1.75vw, 28px);
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd2df transparent;
+  border-bottom: 1px solid var(--line);
+}
+.desk-tabs button {
+  flex: none;
+  color: var(--muted);
+  gap: 6px;
+  padding: 18px 0 15px;
+  font-size: 13px;
+  font-weight: 500;
+  border-bottom: 2px solid transparent;
+  outline-offset: -2px;
+}
+.desk-tabs button small {
+  min-width: 20px;
+  border-radius: 6px;
+  text-align: center;
+  background: var(--bg);
+  font-size: 12px;
+  line-height: 20px;
+  padding: 0 6px;
+}
+.desk-tabs button[aria-pressed='true'],
+.desk-tabs button:hover {
+  color: var(--accent);
+}
+.desk-tabs button[aria-pressed='true'] {
+  border-color: currentColor;
+  font-weight: 600;
+}
+.desk-tabs [aria-pressed='true'] small {
+  background: var(--soft);
+}
+.desk-row {
+  position: relative;
+  width: 100%;
+  text-align: left;
+  min-height: 70px;
+  padding-block: 12px;
+  gap: 14px;
+}
+.desk-row + .desk-row {
+  border-top: 1px solid #eef0f5;
+}
+.desk-row > span:not(.crm-mark, .crm-status),
+.desk-row > .desk-text {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+.desk-row > span > b,
+.desk-row > .desk-text b,
+.desk-row > :is(span, button) > small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.desk-row > :is(span, button) > small {
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 4px;
+}
+.desk-row > time,
+.desk-row > b {
+  color: var(--muted);
+  font-size: 12.5px;
+  flex: none;
+}
+.desk-row > b {
+  font-size: 12px;
+  color: #087962;
+}
+.desk-row > .crm-status:first-child {
+  min-width: 72px;
+}
+.desk-row > svg:first-child {
+  color: var(--accent);
+}
+.desk-row > svg:last-child,
+.desk-row > .iconbtn {
+  color: #91a0b8;
+}
+button.desk-row:hover > span > b,
+button.desk-row:hover > svg:last-child,
+.desk-text:hover b,
+.desk-row .iconbtn:hover {
+  color: var(--accent);
+}
+.desk-row > .desk-text::before {
+  content: '';
+  position: absolute;
+  inset: 0 44px 0 0;
+}
+.desk .chooser {
+  overflow-wrap: anywhere;
+}
+.editor .tickrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 20px;
+  min-width: 0;
+}
+.editor > .tickrow:not(.wide) {
+  align-self: end;
+  min-height: 38px;
+}
+.editor .tickrow label {
+  flex-direction: row;
+  align-items: center;
+  cursor: pointer;
+  min-height: 28px;
+  gap: 8px;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  color: #435068;
+  font-weight: 450;
+}
+.editor .tickrow label:hover {
+  color: var(--accent);
+}
+.editor .tickrow label:has(input:disabled) {
+  cursor: default;
+  color: #8993a8;
+}
+.editor .tickrow input[type='checkbox'] {
+  accent-color: var(--accent);
+  flex: none;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  margin: 0;
+  cursor: inherit;
+}
+.editor .transfer-list {
+  max-height: min(34dvh, 300px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.editor .transfer-list:empty::before {
+  content: '暂无可转交的客户';
+  display: block;
+  padding: 22px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+.transfer-list .tickrow + .tickrow {
+  border-top: 1px solid var(--line);
+}
+.editor .transfer-list label {
+  width: 100%;
+  padding: 10px 12px;
+}
+.transfer-list label:hover {
+  background: var(--bg);
+}
+.transfer-list label:has(input:checked) {
+  background: #f6f5ff;
+}
+.delivery-box {
+  min-width: 0;
+  border: 1px solid #e0dff4;
+  background: #f8f8ff;
+  border-radius: 10px;
+  padding: 13px 15px;
+  font-size: 13px;
+}
+.delivery-box strong,
+.delivery-box > small {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--accent);
+}
+.delivery-box > p {
+  margin: 4px 0 8px;
+  color: #4b5673;
+  overflow-wrap: anywhere;
+}
+.delivery-box > small {
+  align-items: flex-start;
+  color: var(--muted);
+  line-height: 1.6;
+  font-size: 12px;
+  margin-top: 9px;
+  border-top: 1px solid #e6e5f5;
+  padding-top: 10px;
+}
+.delivery-box > small svg {
+  margin-top: 2px;
+}
+.delivery-box summary {
+  font-size: 12.5px;
+  color: var(--accent);
+  cursor: pointer;
+  margin-top: 7px;
+  width: fit-content;
+}
+.delivery-box details .tickrow {
+  margin-top: 5px;
+}
+
+/* Keep a single reading column for the inbox. Put reference material beside the primary list on wide screens. */
+@media (min-width: 1260px) {
+  .desk:has(> :nth-child(2) > header > :is(.lucide-list-checks, .lucide-bell-ring)) {
+    grid-template-columns: minmax(0, 1.8fr) minmax(338px, 1fr);
+  }
+  .desk > section:has(header .lucide-list-checks) .desk-row {
+    gap: 10px;
+  }
+  .desk > section:has(header .lucide-list-checks) .desk-row > .crm-mark:nth-last-child(2) {
+    display: none;
+  }
+}
+@media (max-width: 830px) {
+  .desk {
+    gap: 14px;
+  }
+  .desk-row {
+    gap: 10px;
+  }
+}
+@media (max-width: 600px) {
+  .desk {
+    --desk-pad: 13px;
+  }
+  .desk > section > header {
+    padding-block: 13px;
+    gap: 9px;
+  }
+  .desk > section > header:has(button) small {
+    flex: 1 1 calc(100% - 120px);
+  }
+  .desk > section > header .btn {
+    flex: 1;
+  }
+  .desk-tabs {
+    gap: 16px;
+    scrollbar-width: none;
+  }
+  .desk-tabs button {
+    padding: 14px 0 12px;
+  }
+  .desk-row {
+    min-height: 64px;
+    gap: 8px;
+  }
+  .desk-row > .crm-status {
+    padding: 4px 6px;
+    gap: 4px;
+    font-size: 11px;
+  }
+  .desk-row > .crm-status:first-child {
+    min-width: 58px;
+  }
+  .desk-row > span > b,
+  .desk-row > .desk-text b {
+    font-size: 13px;
+  }
+  .desk-row > time {
+    font-size: 11.5px;
+  }
+  .desk-row > .crm-mark:nth-last-child(2),
+  .desk-row > svg:last-child {
+    display: none;
+  }
+  .desk-row:has(> strong.crm-status),
+  .desk-row:has(> b:last-child) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    row-gap: 2px;
+  }
+  .desk-row:has(> strong.crm-status, > b:last-child) > :first-child {
+    grid-row: 1/3;
+  }
+  .desk-row:has(> strong.crm-status, > b:last-child) > time {
+    grid-area: 2/2;
+  }
+  .desk-row > strong.crm-status,
+  .desk-row > b:last-child {
+    grid-area: 1/3/3/4;
+  }
+  .editor .tickrow label {
+    min-height: 34px;
+  }
+  .delivery-box {
+    padding: 12px;
+  }
+}
+
+/* Eight workspace entries and three shortcuts, with the member switcher anchored below. */
+.app .rail nav {
+  padding-block: clamp(10px, 2vh, 22px);
+}
+.app .rail .rail-label {
+  margin-bottom: 6px;
+}
+.app .rail .rail-label.second {
+  margin-top: clamp(10px, 1.6vh, 17px);
+  padding-top: clamp(10px, 1.6vh, 17px);
+}
+.app .rail nav button {
+  height: clamp(32px, 4.5vh, 41px);
+  margin-bottom: 2px;
+}
+.rail .person > :not(.crm-mark, svg) {
+  min-width: 0;
+}
+.rail .person b,
+.rail .person small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-height: 790px) {
+  .app .rail {
+    padding-bottom: 9px;
+  }
+  .app .brand {
+    height: 58px;
+  }
+  .app .rail-footer button:not(.person) {
+    height: 33px;
+  }
+  .app .rail-footer button.person {
+    height: 51px;
+    margin-top: 6px;
+    padding-top: 6px;
+  }
+}
+@media (max-height: 690px) and (min-width: 901px) {
+  .app .rail nav {
+    padding-block: 8px;
+  }
+  .app .rail nav button {
+    height: 30px;
+    margin-bottom: 1px;
+    font-size: 13px;
+  }
+  .app .rail .rail-label.second {
+    margin-top: 6px;
+    padding-top: 6px;
+  }
+}

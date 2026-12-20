@@ -3,6 +3,11 @@ on:
   schedule:
     - cron: '13,43 * * * *'
   workflow_dispatch:
+    inputs:
+      sync_only:
+        description: 'Only sync the mailbox and skip customer dispatch'
+        type: boolean
+        default: true
 permissions:
   id-token: write
 concurrency:
@@ -22,6 +27,7 @@ jobs:
           echo "::add-mask::$token"
           curl -fsS --retry 1 --max-time 70 -H "Authorization: Bearer $token" "$endpoint"
       - name: Deliver remaining first emails in batches of up to ten
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.event.inputs.sync_only == 'false')
         shell: bash
         run: |
           set -eu

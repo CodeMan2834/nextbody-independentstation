@@ -15,6 +15,10 @@ export async function mailIndex(db){
  const customers=companies.rows,threads=new Map(),contacts=new Map(),tickets=new Map();
  for(const c of customers){if(c.email)contacts.set(c.email.toLowerCase(),c.domain);if(c.message_id)threads.set(c.message_id,c.domain)}
  const index={customers,threads,contacts,tickets,pending:new Map(),unconfirmed:new Map()};
+ if(process.env.CRM_TEAM_ENABLED==='true'&&(await db.execute("SELECT 1 FROM sqlite_master WHERE name='crm_record' AND type='table'")).rows.length){
+   const approved=await db.execute("SELECT DISTINCT a.value AS email FROM crm_record c,json_each(c.payload,'$.approvedEmails') a WHERE c.kind='customers' AND json_extract(c.payload,'$.status')!='已停联'");
+   index.crmPeers=new Set(approved.rows.map(r=>r.email));
+ }
  for(const m of messages.rows)remember(index,m);
  return index;
 }
@@ -30,6 +34,8 @@ export async function receive(db,parsed,source,folder='in',internalDate=null,ind
  const sent=folder==='out';
  if(sent&&sender!=='ling@nexbodyfit.com')return;
  const subject=String(parsed.subject||'').slice(0,300);
+ // Internal CRM login codes and calendar notifications never belong in customer timelines.
+ if(isTeam(sender)&&/^NEXBODY CRM\s*·/.test(subject))return;
  const body=String(parsed.text||'');
  const excerpt=body.split(/\n\s*>|\nOn .{1,300}wrote:|\nFrom:|\n发件人[:：]/i)[0].trim().slice(0,700);
  const id=parsed.messageId||createHash('sha256').update(source).digest('hex');
@@ -64,7 +70,7 @@ export async function receive(db,parsed,source,folder='in',internalDate=null,ind
  }else if(sent){
    if(external.length){if(!external.every(a=>index.contacts.get(a)===exact))domain=null;
       if(!domain&&external.length===1&&thread&&(company?.domain===thread||index.contacts.get(peer)===thread))domain=thread;
-      if(!domain){suggested=thread||pendingThread||company?.domain||bySubject;reason='核对外发收件人'} }
+      if(!domain){suggested=thread||pendingThread||company?.domain||bySubject;reason=external.length===1?'单一外发收件人':'核对外发收件人'} }
    else domain=thread||bySubject||quoted;
  }else if(!domain){
    suggested=thread||pendingThread||company?.domain||bySubject;reason=thread||pendingThread?'同一邮件线程，发件地址有变化':company?'公司域名一致，需确认联系人':'相同邮件主题';
@@ -72,7 +78,8 @@ export async function receive(db,parsed,source,folder='in',internalDate=null,ind
  const replied=sent&&external.length===1&&refs.map(id=>index.unconfirmed.get(id)).find(m=>m?.peer===peer&&m.domain===suggested);
  if(replied){domain=replied.domain;suggested=null;reason='销售已在原线程回复同一联系人'}
  if(exact&&thread&&exact!==thread){domain=null;suggested=thread;reason='联系人与邮件线程指向不同企业'}
- if(!domain&&!suggested&&!/\[NX-[a-f\d]+\]|NEXBODY.{0,20}X60|X60 body assessment/i.test(subject)&&!index.threads.has(id))return;
+ const trackedPeer=!isSystem&&(!sent||external.length===1)&&index.crmPeers?.has(peer);
+ if(!domain&&!suggested&&!trackedPeer&&!/\[NX-[a-f\d]+\]|NEXBODY.{0,20}X60|X60 body assessment/i.test(subject)&&!index.threads.has(id))return;
  if(!sent&&!isSystem&&exact&&domain===exact&&/^(?:please\s+)?(?:unsubscribe|remove me|stop emailing me|退订)[.!\s]*$/im.test(excerpt))kind='退订';
  const when=new Date(internalDate||parsed.date||Date.now());
  const at=(Number.isFinite(+when)?when:new Date()).toISOString();

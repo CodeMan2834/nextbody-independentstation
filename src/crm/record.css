@@ -1,0 +1,434 @@
+.crm-modal.detail-panel {
+  width: min(590px, 100vw);
+  border-radius: 0;
+  margin: 0 0 0 auto;
+  height: 100dvh;
+  max-height: 100dvh;
+  animation: slide 0.2s ease-out;
+}
+@keyframes slide {
+  from {
+    transform: translateX(45px);
+    opacity: 0.55;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+.detail-panel > section {
+  min-height: 100%;
+}
+.record {
+  padding: 25px 26px;
+  overflow-wrap: anywhere;
+}
+.record header,
+.owner-row,
+.record-actions,
+.record-tabs,
+.history > div,
+.related,
+.callout button {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.record header h2 {
+  font-size: 21px;
+  line-height: 1.25;
+}
+.record header small,
+.related small {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 5px;
+  display: block;
+}
+.record header .crm-status,
+.owner-row button {
+  margin-left: auto;
+}
+.owner-row {
+  margin: 19px 0;
+  font-size: 13px;
+  gap: 9px;
+}
+.record-actions {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.record-actions .btn {
+  flex: 1;
+}
+.callout {
+  margin: 20px 0;
+  padding: 15px 17px;
+  border-radius: 11px;
+  background: #f4f3ff;
+  color: var(--accent);
+  font-size: 13px;
+}
+.callout p {
+  font-size: 14px;
+  color: var(--ink);
+  margin-top: 5px;
+}
+.callout > span {
+  float: right;
+  font-size: 12px;
+}
+.callout button {
+  margin-top: 9px;
+  text-align: left;
+  gap: 6px;
+}
+.record dl > div {
+  display: grid;
+  grid-template-columns: 98px 1fr;
+  padding: 5px 0;
+  font-size: 13px;
+}
+.record dt {
+  color: var(--muted);
+}
+.record .brief,
+.history p {
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: #495671;
+  white-space: pre-line;
+  margin-top: 10px;
+}
+.record-tabs {
+  margin-top: 20px;
+  border-bottom: 1px solid var(--line);
+  gap: clamp(12px, 4vw, 24px);
+  overflow-x: auto;
+  scrollbar-width: thin;
+  white-space: nowrap;
+}
+.record-tabs button {
+  color: var(--muted);
+  padding: 11px 0;
+  border-bottom: 2px solid transparent;
+}
+.record-tabs .active {
+  color: var(--accent);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+.history {
+  padding: 22px 0 0 8px;
+}
+.history > div {
+  border-left: 1px solid var(--line);
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding: 0 0 24px 20px;
+  font-size: 13px;
+  position: relative;
+}
+.history > div:last-child {
+  border-color: transparent;
+}
+.history svg {
+  position: absolute;
+  left: -9px;
+  top: 0;
+  color: var(--accent);
+  background: #fff;
+}
+.history time {
+  font-size: 12px;
+  color: var(--muted);
+  margin-left: auto;
+}
+.history p {
+  margin: 0;
+  width: 100%;
+}
+.related {
+  width: 100%;
+  border-bottom: 1px solid var(--line);
+  padding: 16px 0;
+  text-align: left;
+}
+.related span {
+  flex: 1;
+}
+.related:hover {
+  color: var(--accent);
+}
+.editor {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+  padding: 19px 24px 0;
+}
+.editor label {
+  font-size: 13px;
+  font-weight: 500;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.editor input,
+.editor select,
+.editor textarea {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #d8dfea;
+  border-radius: 8px;
+  background: white;
+  padding: 8px 10px;
+  height: 38px;
+  font-size: 14px;
+  font-weight: 400;
+  outline-offset: 0;
+}
+.editor select:disabled,
+.editor input[readonly] {
+  background: #f7f8fc;
+  opacity: 1;
+}
+.editor textarea {
+  height: 78px;
+  resize: vertical;
+}
+.editor .wide {
+  grid-column: 1/-1;
+}
+.zone-note {
+  font-size: 12px;
+  color: var(--accent);
+  background: var(--soft);
+  border-radius: 7px;
+  padding: 8px 10px;
+}
+.editor footer {
+  display: flex;
+  align-items: center;
+  position: sticky;
+  bottom: 0;
+  padding: 15px 0 18px;
+  background: white;
+  gap: 9px;
+  border-top: 1px solid var(--line);
+}
+.editor footer small {
+  margin-right: auto;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.account-signals,
+.person-card header,
+.contact-tools,
+.product-picker > div:last-child,
+.product-picker button,
+.editor .textlink,
+.meeting-suggestion .textlink {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+.account-signals {
+  margin-top: 14px;
+}
+.account-signals > * {
+  font-size: 12px;
+  color: var(--muted);
+  background: var(--bg);
+  padding: 3px 8px;
+  border-radius: 6px;
+}
+.account-signals b {
+  font-weight: 600;
+  background: var(--soft);
+  color: var(--accent);
+}
+.record .person-card {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+.person-card header small {
+  margin: 0 0 0 auto;
+  color: var(--accent);
+}
+.person-card dl {
+  margin-top: 7px;
+}
+.meeting-suggestion {
+  margin: 14px 0;
+  padding: 0 12px;
+  border-left: 2px solid var(--accent);
+  font-size: 13px;
+}
+.meeting-suggestion p {
+  color: var(--muted);
+  margin: 4px 0;
+}
+.editor .textlink,
+.meeting-suggestion .textlink,
+.customer-more summary {
+  color: var(--accent);
+  font-size: 13px;
+}
+.contact-editor > section,
+.customer-more > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.contact-editor > section {
+  padding: 13px 14px;
+  background: var(--bg);
+  border-radius: 10px;
+  margin-bottom: 9px;
+}
+.contact-tools {
+  font-size: 13px;
+  color: var(--ink);
+}
+.contact-tools b {
+  margin-right: auto;
+}
+.contact-tools .iconbtn {
+  height: 25px;
+  width: 25px;
+}
+.contact-tools .iconbtn:hover {
+  color: #b53230;
+  background: #fceded;
+}
+.customer-more summary {
+  cursor: pointer;
+}
+.customer-more > div {
+  margin-top: 12px;
+}
+.contact-editor .customer-more label:last-child {
+  grid-column: 1/-1;
+}
+.editor .add-contact {
+  min-height: 28px;
+}
+.editor .owner-note,
+.product-picker small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.product-picker {
+  font-size: 13px;
+}
+.product-picker small {
+  margin-left: 6px;
+}
+.product-picker > div:last-child {
+  margin-top: 7px;
+}
+.product-picker button {
+  justify-content: center;
+  flex: 1;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  min-height: 34px;
+}
+.product-picker button[aria-pressed='true'] {
+  background: var(--soft);
+  color: var(--accent);
+  border-color: #cdc6fa;
+  font-weight: 600;
+}
+.editor label.task-check {
+  flex-direction: row;
+  align-items: center;
+  cursor: pointer;
+}
+.editor label.task-check input {
+  width: 16px;
+  height: 16px;
+  margin: 0 2px 0 0;
+  flex: none;
+  accent-color: var(--accent);
+}
+.editor .task-cancel {
+  margin-left: auto;
+}
+.editor .task-remove {
+  color: #b53230;
+}
+.record .related span {
+  min-width: 0;
+}
+.record .related b {
+  max-width: 45%;
+}
+.record .related svg {
+  flex-shrink: 0;
+}
+.record header .crm-mark {
+  flex-shrink: 0;
+}
+.record header > div {
+  min-width: 0;
+}
+@media (max-width: 570px) {
+  .contact-editor > section,
+  .customer-more > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .record .record-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .record-tabs button {
+    font-size: 12px;
+    flex-shrink: 0;
+  }
+  .owner-row {
+    flex-wrap: wrap;
+  }
+  .owner-row button {
+    white-space: nowrap;
+  }
+  .record {
+    padding: 20px 16px;
+  }
+  .record header {
+    flex-wrap: wrap;
+    gap: 9px;
+  }
+  .record header h2 {
+    font-size: 18px;
+  }
+  .record header .crm-status {
+    margin-left: 0;
+  }
+  .record-actions .btn {
+    padding: 0 9px;
+    font-size: 12px;
+  }
+  .record dl > div {
+    grid-template-columns: 82px 1fr;
+  }
+  .editor {
+    padding: 16px 16px 0;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 11px;
+  }
+  .editor footer small {
+    font-size: 11px;
+  }
+  .editor footer .btn {
+    padding: 0 12px;
+  }
+  .editor footer small svg {
+    display: none;
+  }
+}
