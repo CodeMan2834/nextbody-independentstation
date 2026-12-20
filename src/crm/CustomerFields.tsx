@@ -3,6 +3,10 @@ import { Check, Plus, Trash2, UserRound } from 'lucide-react';
 import { products, type Contact, type Customer, type Data } from './model';
 import { blankContact, contactList, eligibleOwners, grades, intents, productList } from './customer';
 
+// Older browsers can still select a time zone already used by the team.
+const intl: typeof Intl & { supportedValuesOf?: (key: 'timeZone') => string[] } = Intl;
+const zones = intl.supportedValuesOf?.('timeZone');
+
 function choices(list: string[]) {
   return [...new Set(list)].map((value) => (
     <option value={value} key={value}>
@@ -237,7 +241,11 @@ export function CustomerFields({ c, owner, data }: { c?: Customer; owner: string
         所在时区
         <select name="zone" defaultValue={c?.zone || ''}>
           <option value="">待确认</option>
-          {choices([c?.zone || '', ...Intl.supportedValuesOf('timeZone')].filter(Boolean).sort())}
+          {choices(
+            [c?.zone || '', 'UTC', 'Asia/Shanghai', ...(zones ?? data.customers.map((item) => item.zone || ''))]
+              .filter(Boolean)
+              .sort(),
+          )}
         </select>
       </label>
       <label className="wide">
