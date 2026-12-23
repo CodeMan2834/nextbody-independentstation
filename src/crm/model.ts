@@ -16,7 +16,7 @@ export type Member = {
   name: string;
   email: string;
   active: boolean;
-  role: 'admin' | 'sales';
+  role: 'admin' | 'sales' | 'operations';
   notify: boolean;
   login: string;
 };
@@ -123,10 +123,24 @@ export type Data = {
   tasks?: Task[];
   members?: Member[];
   canManage?: boolean;
+  operationsOnly?: boolean;
+  profileOwners?: string[];
   user?: string;
   emailEnabled?: boolean;
   team?: boolean;
 };
+// Deliberately project only the fields supported by the operations endpoint.
+export function profileOperation(customer: Customer) {
+  const fields = [
+    'id', 'name', 'country', 'zone', 'source', 'type', 'owner', 'contact', 'email',
+    'phone', 'product', 'domain', 'city', 'scale', 'products', 'contacts',
+  ] as const;
+  return {
+    type: 'profile',
+    id: customer.id,
+    value: Object.fromEntries(fields.map((key) => [key, customer[key]])),
+  };
+}
 export type Props = Data & {
   release?: (id: string) => void;
   today: string;

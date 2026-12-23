@@ -60,7 +60,11 @@ export function conflictMessage(record: Customer, all: Customer[]) {
 }
 
 export function eligibleOwners(data: Data, current?: string): string[] {
-  const active = data.members?.filter((person) => person.active).map((person) => person.name) ?? owners;
+  if (data.operationsOnly) return current !== undefined ? [current] : data.profileOwners || [];
+  const active =
+    data.members
+      ?.filter((person) => person.active && person.role !== 'operations')
+      .map((person) => person.name) ?? owners;
   if (data.canManage === false) return [current || data.user || ''].filter(Boolean);
   return current ? [...new Set([...active, current])] : active;
 }

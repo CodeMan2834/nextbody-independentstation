@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { matchUnassigned } from './match.mjs';
+import { keys, checkAdmission } from './admission.mjs';
 import { defaults } from './cycle.mjs';
 import { transition, canRecycle } from './pool.mjs';
 import { handoffWork } from './handoff.mjs';
@@ -27,7 +28,7 @@ const schemas = {
   members: z.strictObject({
     login: z.string().regex(/^[1-9]\d{0,18}$/),
     name: required(100),
-    role: z.enum(['admin', 'sales']),
+    role: z.enum(['admin', 'sales', 'operations']),
     email: z
       .email()
       .max(120)
@@ -129,6 +130,55 @@ const schemas = {
     })
     .refine((m) => m.status !== '已完成' || !!m.note.trim()),
 };
+// Positive allowlist shared by the operations view and its separate write contract.
+// A new field in CRM (including a nested contact field) is private by default.
+const profileContact = contact.pick({
+  name: true,
+  email: true,
+  phone: true,
+  role: true,
+  title: true,
+  whatsapp: true,
+  linkedin: true,
+});
+const profile = schemas.customers
+  .pick({
+    id: true,
+    name: true,
+    country: true,
+    zone: true,
+    source: true,
+    type: true,
+    owner: true,
+    contact: true,
+    email: true,
+    phone: true,
+    product: true,
+    domain: true,
+    city: true,
+    scale: true,
+    products: true,
+  })
+  .extend({ contacts: z.array(profileContact).max(50).optional() });
+const fieldsOf = (object, schema) =>
+  Object.fromEntries(
+    Object.keys(schema.shape)
+      .filter((key) => Object.hasOwn(object, key))
+      .map((key) => [key, object[key]]),
+  );
+function basicCustomer(c) {
+  const item = fieldsOf(c, profile);
+  if (c.contacts) item.contacts = c.contacts.map((person) => fieldsOf(person, profileContact));
+  return {
+    ...item,
+    created: c.created,
+    status: '',
+    next: '',
+    due: '',
+    summary: '',
+    history: [],
+  };
+}
 const write = z.strictObject({
   version: t(64),
   ops: z
@@ -137,6 +187,7 @@ const write = z.strictObject({
         type: z.enum([
           'members',
           'customers',
+          'profile',
           'deals',
           'meetings',
           'tasks',
@@ -148,6 +199,8 @@ const write = z.strictObject({
         ]),
         id,
         value: z.unknown(),
+        link: id.optional(),
+        fromReview: z.boolean().optional(),
         entries: z
           .array(z.strictObject({ at: t(60), kind: required(80), text: t(12000) }))
           .max(10)
@@ -165,13 +218,23 @@ export const enabled = (env = process.env) =>
   !!env.RESEND_API_KEY &&
   /^[a-z0-9._+-]+@nexbodyfit\.com$/i.test(env.CRM_REMINDER_FROM || '') &&
   (!env.VERCEL_ENV || env.VERCEL_ENV === 'production');
-export async function initialize(db, admin) {
+export async function initialize(db, admin, adapt) {
   const root = schemas.members.parse(admin);
   await db.batch(
     [
       'CREATE TABLE IF NOT EXISTS crm_record (kind TEXT NOT NULL, ident TEXT NOT NULL, payload TEXT NOT NULL CHECK(json_valid(payload)), PRIMARY KEY(kind,ident))',
       'CREATE TABLE IF NOT EXISTS crm_audit (id INTEGER PRIMARY KEY, at TEXT NOT NULL, actor TEXT NOT NULL, operations TEXT NOT NULL)',
       'CREATE TABLE IF NOT EXISTS crm_exclusion (identity TEXT PRIMARY KEY)',
+      'CREATE TABLE IF NOT EXISTS crm_lead_review (domain TEXT PRIMARY KEY, dismissed_at TEXT NOT NULL, actor TEXT NOT NULL)',
+      // Legacy training snapshots simulate mail progress without joining real accounts.
+      ...(adapt?.formal
+        ? [
+            `CREATE TRIGGER IF NOT EXISTS crm_no_requeue BEFORE UPDATE OF mail_state ON outreach_companies
+      WHEN NEW.mail_state IN ('queued','sending') AND EXISTS(SELECT 1 FROM crm_exclusion WHERE identity IN
+        ('d:'||lower(NEW.domain),'n:'||lower(trim(NEW.company)),'e:'||lower(trim(NEW.email))))
+      BEGIN SELECT RAISE(IGNORE); END`,
+          ]
+        : []),
       ...accessSchema,
       // Keep Dot intake's INSERT ... ON CONFLICT DO NOTHING duplicate count accurate, even on a concurrent submission.
       `CREATE TRIGGER IF NOT EXISTS crm_guard BEFORE INSERT ON outreach_companies
@@ -188,21 +251,6 @@ export async function initialize(db, admin) {
 }
 const norm = (s) => (s || '').trim().toLowerCase();
 const titleKey = (s) => norm(s.normalize('NFKC')).replace(/\s+/g, ' ');
-function keys(c) {
-  const emails = [c.email, ...(c.contacts || []).map((x) => x.email)];
-  return new Set([
-    'n:' + norm(c.name),
-    ...(c.domain
-      ? [
-          'd:' +
-            norm(c.domain)
-              .replace(/^https?:\/\/(www\.)?|^www\./, '')
-              .split('/')[0],
-        ]
-      : []),
-    ...emails.filter(Boolean).map((x) => 'e:' + norm(x)),
-  ]);
-}
 const byId = (x) => x.login || x.id;
 function version(data) {
   return createHash('sha256').update(JSON.stringify(data)).digest('hex');
@@ -222,10 +270,11 @@ function importedSummary(saved, source) {
 }
 export async function load(db, adapt) {
   const mailbox = await inbox(db);
-  const source = adapt(mailbox);
+  const list = await db.execute('SELECT * FROM crm_record ORDER BY kind, ident');
+  const accepted = new Set(list.rows.filter((r) => r.kind === 'customers').map((r) => r.ident));
+  const source = adapt.formal ? adapt(mailbox, accepted) : adapt(mailbox);
   const data = { ...source.data, tasks: [], members: [] };
   const records = new Map();
-  const list = await db.execute('SELECT * FROM crm_record ORDER BY kind, ident');
   const index = Object.fromEntries(
     Object.entries(data).map(([k, items]) => [k, new Map(items.map((item, i) => [item.id, i]))]),
   );
@@ -295,8 +344,17 @@ export async function load(db, adapt) {
     const row = raw.get(c.id);
     const events = [];
     if (row?.mail_state === 'sent' && row.submitted_at)
-      events.push({ id: row.message_id || 'first:' + c.id, kind: 'sent', at: row.submitted_at });
-    if (row?.lastPersonalAt) events.push({ id: 'legacy-contact', kind: 'contact', at: row.lastPersonalAt });
+      events.push({
+        id: row.message_id || 'first:' + c.id,
+        kind: 'sent',
+        at: row.submitted_at,
+      });
+    if (row?.lastPersonalAt)
+      events.push({
+        id: 'legacy-contact',
+        kind: 'contact',
+        at: row.lastPersonalAt,
+      });
     if (['queued', 'sending', 'uncertain'].includes(row?.mail_state))
       c.mailHold = '请先核实首封邮件的发送结果。';
     if (c.status === '退信待核实') c.mailHold = '请先核对退信原因和邮箱有效性。';
@@ -318,6 +376,7 @@ export async function load(db, adapt) {
   }
   return {
     data: matched,
+    ...(adapt.formal ? { mailbox } : {}),
     imported,
     records,
     sync: source.sync,
@@ -329,6 +388,28 @@ export function scope(state, login) {
   const actor = data.members.find((m) => m.login === login && m.active);
   if (!actor) fail('此账号尚未获得团队访问权限。请联系主管核实企业邮箱。', 403);
   const admin = actor.role === 'admin';
+  if (actor.role === 'operations') {
+    const visible = {
+      team: true,
+      user: actor.name,
+      operationsOnly: true,
+      canManage: false,
+      profileOwners: data.members.filter((m) => m.active && m.role !== 'operations').map((m) => m.name),
+      customers: data.customers
+        .filter((c) => c.pool?.state !== 'public' && c.status !== '已停联')
+        .map(basicCustomer),
+      meetings: [],
+      tasks: [],
+      deals: [],
+    };
+    return {
+      data: visible,
+      collab: [],
+      version: version(visible),
+      sync: '',
+      partial: false,
+    };
+  }
   const customers = data.customers.filter(
       (c) => admin || (c.pool?.state !== 'public' && c.owner === actor.name),
     ),
@@ -386,7 +467,13 @@ export function scope(state, login) {
     }
     collab.sort((a, b) => (a.start || a.due).localeCompare(b.start || b.due));
   }
-  return { data: visible, collab, version: version({ visible, collab }), sync, partial };
+  return {
+    data: visible,
+    collab,
+    version: version({ visible, collab }),
+    sync,
+    partial,
+  };
 }
 function poolWrites(state, next, op, login, at) {
   const writes = [];
@@ -469,8 +556,21 @@ export async function save(db, login, body, adapt, checkSession) {
       view = scope(state, login);
     if (expected !== view.version) fail('资料已变化，请刷新团队空间再提交。', 409);
     const { data, records, imported } = state;
+    const confirmations = [];
     const actor = view.data.user,
-      admin = view.data.canManage;
+      admin = view.data.canManage,
+      operations = !!view.data.operationsOnly;
+    if (
+      ops.some((op) =>
+        operations
+          ? op.type !== 'profile' ||
+            op.entries !== undefined ||
+            op.link !== undefined ||
+            op.fromReview !== undefined
+          : op.type === 'profile',
+      )
+    )
+      fail('运营仅可录入和维护客户基础资料。', 403);
     if (ops.some((op) => ['rules', 'release', 'assignPool'].includes(op.type))) {
       if (ops.length !== 1 || ops[0].entries) fail('公海操作需单独提交。');
       const next = transition(data, ops[0], actor, admin);
@@ -487,13 +587,15 @@ export async function save(db, login, body, adapt, checkSession) {
         .filter(([, rows]) => Array.isArray(rows))
         .map(([kind, rows]) => [kind, new Map(rows.map((r) => [byId(r), r]))]),
     );
-    const active = (name) => [...indexed.members.values()].some((m) => m.active && m.name === name);
+    const active = (name) =>
+      [...indexed.members.values()].some((m) => m.active && m.role !== 'operations' && m.name === name);
     const original = new Set(view.data.customers.map((c) => c.id));
     let transferred = false;
     for (const op of [...ops].sort(
       (a, b) => ['customers', 'members'].indexOf(b.type) - ['customers', 'members'].indexOf(a.type),
     )) {
-      const { type, id, value } = op,
+      const { id, value } = op,
+        type = op.type === 'profile' ? 'customers' : op.type,
         ref = (type === 'complete' ? 'tasks' : type) + ':' + id;
       if (seen.has(ref)) fail('同一条记录不能重复提交。');
       seen.add(ref);
@@ -537,10 +639,36 @@ export async function save(db, login, body, adapt, checkSession) {
         audit.push([type, id, '删除']);
         continue;
       }
-      const item = schemas[type].parse(value);
-      if (byId(item) !== id || (!old && type !== 'members' && !z.uuid().safeParse(id).success))
+      let item;
+      if (operations) {
+        const checked = profile.safeParse(value);
+        if (!checked.success) fail('请检查客户资料，运营只能修改基础字段。');
+        const base = checked.data;
+        if (old && old.owner !== base.owner) fail('已有客户的负责人仅可由主管调整。', 403);
+        if (!old && !active(base.owner)) fail('请为新客户选择在职负责人。');
+        const initial = {
+          status: '待首次联系',
+          created: new Date(now).toLocaleDateString('sv-SE', {
+            timeZone: 'Asia/Shanghai',
+          }),
+          next: '',
+          due: '',
+          summary: '',
+        };
+        // Keep stored progress intact. The live view can contain newer, derived mailbox fields.
+        item = { ...(records.get(ref) || old || initial), ...base };
+        delete item.mailHold;
+        delete item.mailEvents;
+        delete item.promotedProduct;
+        if (old?.approvedEmails?.some((address) => !keys(item).has('e:' + address)))
+          fail('已核实的联系人邮箱请由主管调整。', 403);
+      } else item = schemas[type].parse(value);
+      const linking = type === 'customers' && op.link && adapt.formal && admin;
+      if (op.link && (!linking || old)) fail('请刷新并重新确认关联。', 409);
+      if (byId(item) !== id || (!old && type !== 'members' && !linking && !z.uuid().safeParse(id).success))
         fail('记录编号无效。');
       if (type === 'members') {
+        if (item.role === 'operations') item.notify = false;
         if (old && old.name !== item.name) fail('已建档成员姓名不可修改。');
         if (!emailAddress(item.email)) fail('请使用有效的内部企业邮箱。');
         if (id === login && norm(old?.email) !== norm(item.email)) fail('无法变更本人登录邮箱。', 403);
@@ -552,6 +680,8 @@ export async function save(db, login, body, adapt, checkSession) {
         )
           fail('成员姓名或邮箱已使用。');
       } else if (type === 'customers') {
+        const linked = checkAdmission(state, admin, old, item, op, writes, now, confirmations);
+        if (linked) imported.set(id, adapt.single(linked));
         if (old?.owner && !item.owner) fail('请使用移入公海并填写原因。');
         if (old?.pool) item.pool = old.pool;
         if (old?.transfers) item.transfers = old.transfers;
@@ -560,7 +690,7 @@ export async function save(db, login, body, adapt, checkSession) {
           item.transfers = [...(old.transfers || []), { at: now, owner: item.owner }];
         }
         item.initialOwner = old?.initialOwner || old?.owner || item.owner;
-        if (!admin && item.owner !== actor) fail('只有主管可以转交客户。', 403);
+        if (!admin && !operations && item.owner !== actor) fail('只有主管可以转交客户。', 403);
         if (item.owner && item.owner !== old?.owner && !active(item.owner)) fail('负责人不可用。');
         if (old?.status === '已停联' && item.status !== '已停联') fail('停联记录禁止恢复。');
         if (old && old.created !== item.created) fail('建档日期不可修改。');
@@ -601,10 +731,26 @@ export async function save(db, login, body, adapt, checkSession) {
           )
         )
           fail('不能手工写入邮箱同步记录。');
-        const logs = (op.entries || []).map((e) => ({ ...e, at: now, text: e.text + ' · ' + actor }));
+        const logs = (op.entries || []).map((e) => ({
+          ...e,
+          at: now,
+          text: e.text + ' · ' + actor,
+        }));
+        if (linked)
+          logs.unshift({
+            at: now,
+            kind: '关联拓客',
+            text: '主管确认关联 ' + linked.domain + ' · ' + actor,
+          });
+        if (operations)
+          logs.push({
+            at: now,
+            kind: '客户资料',
+            text: (old ? '更新基础资料' : '录入客户') + ' · ' + actor,
+          });
         item.history = [...logs, ...(records.get(ref)?.history || [])];
         original.add(id);
-        if (imported.has(id) && imported.get(id).owner !== item.owner) {
+        if (!operations && imported.has(id) && imported.get(id).owner !== item.owner) {
           writes.push(
             sql(
               "UPDATE outreach_companies SET progress=json_set(progress,'$.owner',?),revision=revision+1 WHERE domain=?",
@@ -709,6 +855,12 @@ export async function save(db, login, body, adapt, checkSession) {
         ),
       );
     }
+    if (confirmations.length)
+      throw Object.assign(Error('Confirm outreach history'), {
+        status: 409,
+        publicMessage: '发现已有拓客记录，请先核对后关联。',
+        confirmations,
+      });
     // Apply the same transfer policy to partial submissions as to full browser edits.
     // Otherwise a former owner's open work would still grant them collaboration access.
     if (transferred) {
@@ -737,7 +889,10 @@ export async function save(db, login, body, adapt, checkSession) {
         }
     }
     for (const m of indexed.members.values())
-      if (!m.active && data.members.find((x) => x.login === m.login)?.active) {
+      if (
+        (!m.active && data.members.some((x) => x.login === m.login && x.active)) ||
+        (m.role === 'operations' && seen.has('members:' + m.login))
+      ) {
         if (
           [...indexed.customers.values()].some((c) => c.owner === m.name) ||
           [...indexed.tasks.values()].some((t) => !t.done && t.owner === m.name) ||

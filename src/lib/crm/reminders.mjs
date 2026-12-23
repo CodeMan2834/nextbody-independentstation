@@ -42,6 +42,7 @@ function directory(members, onlyTo) {
     else if (
       m.name &&
       m.active === true &&
+      m.role !== 'operations' &&
       m.notify === true &&
       internal(m.email) &&
       (!onlyTo || m.email.toLowerCase() === onlyTo)

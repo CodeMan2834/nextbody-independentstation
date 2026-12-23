@@ -309,7 +309,7 @@ export function Directory({ data, commit }: { data: Data; commit: Commit }) {
       email: self ? person.email : field('email').toLowerCase(),
       role: self ? person.role : (field('role') as Member['role']),
       login: person.login || newMemberId(members),
-      notify: fd.has('notify'),
+      notify: person.role !== 'operations' && fd.has('notify'),
       active: self || fd.has('active'),
     };
     if (!member.name) return warn('请填写员工姓名。');
@@ -328,7 +328,7 @@ export function Directory({ data, commit }: { data: Data; commit: Commit }) {
     if (
       person.login &&
       person.active &&
-      !member.active &&
+      (!member.active || member.role === 'operations') &&
       (data.customers.some((c) => c.owner === member.name) ||
         data.tasks?.some((t) => !t.done && t.owner === member.name) ||
         data.meetings.some(
@@ -379,7 +379,13 @@ export function Directory({ data, commit }: { data: Data; commit: Commit }) {
     )
       source(undefined);
   }
-  const allOwners = [...new Set(['', ...members.map((m) => m.name), ...data.customers.map((c) => c.owner)])];
+  const allOwners = [
+    ...new Set([
+      '',
+      ...members.filter((m) => m.role !== 'operations').map((m) => m.name),
+      ...data.customers.map((c) => c.owner),
+    ]),
+  ];
   function start(name: string) {
     source(name);
     dest('');
@@ -428,12 +434,16 @@ export function Directory({ data, commit }: { data: Data; commit: Commit }) {
             <Avatar name={m.name} size={36} />
             <span>
               <b>
-                {m.name}　{m.role === 'admin' ? '主管' : '销售'}
+                {m.name}　{{ admin: '主管', sales: '销售', operations: '运营' }[m.role]}
                 {!m.active ? ' · 未启用' : live && data.user === m.name ? ' · 我' : ''}
               </b>
               <small>{m.email}</small>
             </span>
-            <time>{data.customers.filter((c) => c.owner === m.name).length} 家客户</time>
+            <time>
+              {m.role === 'operations'
+                ? '仅维护资料'
+                : data.customers.filter((c) => c.owner === m.name).length + ' 家客户'}
+            </time>
             <strong className={'crm-status ' + (m.active && m.notify ? 'green' : 'gray')}>
               {m.active && m.notify ? '提醒已开' : '提醒关闭'}
             </strong>
@@ -471,13 +481,19 @@ export function Directory({ data, commit }: { data: Data; commit: Commit }) {
             </label>
             <label>
               角色
-              <select name="role" defaultValue={person.role} disabled={self}>
+              <select
+                name="role"
+                value={person.role}
+                disabled={self}
+                onChange={(e) => set({ ...person, role: e.target.value as Member['role'] })}
+              >
                 <option value="sales">销售</option>
-                <option value="admin">主管</option>
+                <option value="operations">运营</option>
+                <option value="admin">主管（管理员）</option>
               </select>
             </label>
             <label className="wide">
-              {live ? '企业邮箱（登录和接收提醒）' : '企业邮箱'}
+              {live && person.role !== 'operations' ? '企业邮箱（登录和接收提醒）' : '企业邮箱'}
               <input
                 type="email"
                 name="email"
@@ -493,13 +509,16 @@ export function Directory({ data, commit }: { data: Data; commit: Commit }) {
                 <input type="checkbox" name="active" defaultChecked={person.active} disabled={self} />
                 启用账号
               </label>
-              <label>
-                <input type="checkbox" name="notify" defaultChecked={person.notify} />
-                会议邮件提醒
-              </label>
+              {person.role !== 'operations' && (
+                <label>
+                  <input type="checkbox" name="notify" defaultChecked={person.notify} />
+                  会议邮件提醒
+                </label>
+              )}
             </div>
             <p className="wide zone-note">
               主管可管理全组客户和成员。销售仅能查看本人客户及受邀协作事项。
+              运营可录入、导入和维护客户基础资料，不能查看跟进、商机或会议。
               {live && !self && '暂不开放登录时，取消勾选「启用账号」。保存后可随时启用。'}
               {self && '本人不能更改自己的登录邮箱或角色，也不能停用自己的账号。'}
             </p>
@@ -533,7 +552,7 @@ export function Directory({ data, commit }: { data: Data; commit: Commit }) {
               <select value={to} onChange={(e) => dest(e.target.value)}>
                 <option value="">选择接收人</option>
                 {members
-                  .filter((m) => m.active && m.name !== from)
+                  .filter((m) => m.active && m.role !== 'operations' && m.name !== from)
                   .map((m) => (
                     <option key={m.name}>{m.name}</option>
                   ))}

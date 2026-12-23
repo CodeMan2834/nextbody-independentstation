@@ -133,15 +133,22 @@ export function OwnerField({
   hint?: boolean;
 }) {
   const allowed = eligibleOwners(data, current);
-  const locked = data.canManage === false;
+  const locked = data.operationsOnly ? current !== undefined : data.canManage === false;
   const [value, setValue] = useState(
-    current ?? (allowed.includes(initial || '') ? initial : allowed[0]) ?? '',
+    current ?? (data.operationsOnly ? '' : allowed.includes(initial || '') ? initial : allowed[0]) ?? '',
   );
   return (
     <label>
       负责人
-      <select name="owner" value={value} disabled={locked} onChange={(e) => setValue(e.target.value)}>
-        {choices(locked ? allowed : hint && !current ? ['', ...allowed] : allowed)}
+      <select
+        name="owner"
+        value={value}
+        disabled={locked}
+        required={data.operationsOnly}
+        onChange={(e) => setValue(e.target.value)}
+      >
+        {data.operationsOnly && !locked && <option value="">请选择负责人</option>}
+        {choices(locked || data.operationsOnly ? allowed : hint && !current ? ['', ...allowed] : allowed)}
       </select>
       {hint && current != null && current !== value && (
         <small className="owner-note">保存后转交给{value || '未分配池'}，请核对未完成任务和后续会议。</small>
@@ -190,21 +197,25 @@ export function CustomerFields({ c, owner, data }: { c?: Customer; owner: string
           ])}
         </select>
       </label>
-      <label>
-        客户等级
-        <select name="grade" defaultValue={c?.grade || '未评级'}>
-          {choices(grades)}
-        </select>
-      </label>
-      <label>
-        客户意向
-        <select name="intent" defaultValue={c?.intent || '未知'}>
-          {choices(intents)}
-        </select>
-      </label>
+      {!data.operationsOnly && (
+        <>
+          <label>
+            客户等级
+            <select name="grade" defaultValue={c?.grade || '未评级'}>
+              {choices(grades)}
+            </select>
+          </label>
+          <label>
+            客户意向
+            <select name="intent" defaultValue={c?.intent || '未知'}>
+              {choices(intents)}
+            </select>
+          </label>
+        </>
+      )}
       <div className="wide product-picker" role="group" aria-label="意向产品">
         <div>
-          意向产品 <small>可多选，首选产品用于新商机</small>
+          意向产品 <small>{data.operationsOnly ? '可多选' : '可多选，首选产品用于新商机'}</small>
         </div>
         <div>
           {[...new Set([...products, ...productList(c)])].map((value) => (
@@ -242,23 +253,30 @@ export function CustomerFields({ c, owner, data }: { c?: Customer; owner: string
         <select name="zone" defaultValue={c?.zone || ''}>
           <option value="">待确认</option>
           {choices(
-            [c?.zone || '', 'UTC', 'Asia/Shanghai', ...(zones ?? data.customers.map((item) => item.zone || ''))]
+            [
+              c?.zone || '',
+              'UTC',
+              'Asia/Shanghai',
+              ...(zones ?? data.customers.map((item) => item.zone || '')),
+            ]
               .filter(Boolean)
               .sort(),
           )}
         </select>
       </label>
-      <label className="wide">
-        标签
-        <input
-          name="tags"
-          maxLength={180}
-          defaultValue={c?.tags?.join('，')}
-          placeholder="例如 中东展会，样机试用"
-        />
-      </label>
+      {!data.operationsOnly && (
+        <label className="wide">
+          标签
+          <input
+            name="tags"
+            maxLength={180}
+            defaultValue={c?.tags?.join('，')}
+            placeholder="例如 中东展会，样机试用"
+          />
+        </label>
+      )}
       <details className="wide customer-more profile-extra">
-        <summary>补充公司资料和采购需求</summary>
+        <summary>{data.operationsOnly ? '城市和公司规模' : '补充公司资料和采购需求'}</summary>
         <div>
           <label>
             城市
@@ -268,19 +286,23 @@ export function CustomerFields({ c, owner, data }: { c?: Customer; owner: string
             公司规模
             <input name="scale" maxLength={100} placeholder="例如 20 家门店" defaultValue={c?.scale} />
           </label>
-          <label className="wide">
-            采购与合作需求
-            <textarea
-              name="requirements"
-              maxLength={2000}
-              placeholder="预计采购数量、预算、时间或代理区域"
-              defaultValue={c?.requirements}
-            />
-          </label>
-          <label className="wide">
-            客户背景
-            <textarea name="summary" maxLength={10000} defaultValue={c?.summary} />
-          </label>
+          {!data.operationsOnly && (
+            <>
+              <label className="wide">
+                采购与合作需求
+                <textarea
+                  name="requirements"
+                  maxLength={2000}
+                  placeholder="预计采购数量、预算、时间或代理区域"
+                  defaultValue={c?.requirements}
+                />
+              </label>
+              <label className="wide">
+                客户背景
+                <textarea name="summary" maxLength={10000} defaultValue={c?.summary} />
+              </label>
+            </>
+          )}
         </div>
       </details>
     </>

@@ -23,7 +23,7 @@ export function MeetingDelivery({
   offsets: number[];
   setOffsets: (values: number[]) => void;
 }) {
-  const team = data.members?.filter((m) => m.active) || [],
+  const team = data.members?.filter((m) => m.active && m.role !== 'operations') || [],
     target = team.find((m) => m.name === lead);
   return (
     <>

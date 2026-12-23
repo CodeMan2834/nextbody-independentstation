@@ -1,8 +1,13 @@
 import { database } from '../outreach/store.mjs';
 import { identify } from './access.mjs';
-import { snapshot } from '../../crm/source';
+import { snapshot as rawSnapshot } from '../../crm/source';
+import { formalSource } from './admission.mjs';
+import { reviews } from './review.mjs';
 import { initialize, load, scope, save, recycle } from './workspace.mjs';
 import { notificationMode, productionWorkspace, reminderSettings, syncReminders } from './reminders.mjs';
+
+const snapshot = formalSource(rawSnapshot);
+export { snapshot as teamSnapshot };
 
 export function bootstrap() {
   return {
@@ -19,12 +24,14 @@ export async function reconcile(digest = false) {
   if (process.env.CRM_TEAM_ENABLED !== 'true' || !productionWorkspace(process.env)) return { enabled: false };
   const db = database();
   try {
-    await initialize(db, bootstrap());
+    await initialize(db, bootstrap(), snapshot);
     // Scheduled mailbox refreshes do not imply permission to release customers.
     const recycled =
       digest && process.env.CRM_AUTO_RECYCLE_ENABLED === 'true' ? await recycle(db, snapshot) : 0;
     return {
-      ...(await syncReminders(db, async () => (await load(db, snapshot)).data, { digest })),
+      ...(await syncReminders(db, async () => (await load(db, snapshot)).data, {
+        digest,
+      })),
       recycled,
     };
   } finally {
@@ -41,7 +48,7 @@ export async function workspace(login, body, session) {
   }
   const db = database();
   try {
-    await initialize(db, bootstrap());
+    await initialize(db, bootstrap(), snapshot);
     const check = async (tx) => {
       if (session && (await identify(tx, session))?.login !== login)
         throw Object.assign(Error('Session invalid'), {
@@ -50,9 +57,12 @@ export async function workspace(login, body, session) {
         });
     };
     if (body !== undefined) await save(db, login, body, snapshot, check);
-    const current = scope(await load(db, snapshot), login);
+    const state = await load(db, snapshot);
+    const current = scope(state, login);
+    if (current.data.canManage)
+      current.pendingLeads = (await reviews(db, state)).items.filter((r) => !r.dismissed).length;
     await check(db);
-    current.data.emailEnabled = reminderSettings(process.env).enabled;
+    if (!current.data.operationsOnly) current.data.emailEnabled = reminderSettings(process.env).enabled;
     if (
       current.data.canManage &&
       (await db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='crm_reminder_outbox'")).rows

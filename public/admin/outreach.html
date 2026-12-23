@@ -14,7 +14,7 @@
 <script>
 const $=id=>document.getElementById(id), esc=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const option=v=>'<option>'+esc(v)+'</option>', safeLink=(url,label)=>/^https:\/\//.test(url)?'<a href="'+esc(url)+'" target="_blank" rel="noopener">'+label+'</a>':'';
-const views=['客户总表','今日新增','待跟进','已发首封','已停联','发信顺延'];const selection=new Map();let state,view='销售待办',board=false,active;
+const views=['客户总表','今日新增','待跟进','已发首封','已停联','发信顺延'];const selection=new Map();let state,view=location.hash==='#unmatched'?'待认领邮件':'销售待办',board=false,active;
 function pending(r){return !r.blocked && !['已关闭','已合作','暂缓'].includes(r.stage)&&r.due && r.due<=state.today}
 function filters(r){const w=workFilter(view,r);if(w!==null)return w;return view===views[1]?r.added===state.today:view===views[2]?pending(r):view===views[3]?!!r.message_id:view===views[4]?r.blocked:view===views[5]?!!r.marketHold:true}
 function go(v){view=v;$('q').value='';$('market').value='所有市场';$('stage').value='全部阶段';draw()}
@@ -50,6 +50,13 @@ function item(domain){
  '<h3>跟进记录</h3><form id="edit"><div class="grid"><label>销售阶段<select class="field" name="stage">'+state.stages.map(option).join('')+'</select></label><label>反馈类型<select class="field" name="feedback">'+state.feedback.map(option).join('')+'</select></label><label>负责人<input class="field" name="owner" maxlength="100"></label><label>跟进日期<input class="field" type="date" name="due"></label><label class="wide">下一步行动<input class="field" name="action" maxlength="500" placeholder="例如：发送演示资料并约时间"></label><label class="wide">本次沟通摘要<textarea class="field" rows="2" name="note" maxlength="4000" placeholder="记录对方原意或本次联系结果"></textarea></label></div><small>退订或硬退信将停止该企业后续邮件触达。</small><div class="savebar"><span id="error" role="alert"></span><button class="btn primary">保存跟进</button></div></form><h3>活动时间线</h3>'+
  events.map(e=>'<div class="event"><small>'+esc(dateText(e.at))+(e.peer?' · '+esc(e.peer):'')+'</small>'+esc(e.summary)+'</div>').join('')+'<div class="event"><small>'+esc(r.added||r.reviewed_on)+'</small>'+esc(r.added?'新增候选并核对官网':'历史候选 · 资料核查')+'</div>';
  if($('draft')){const f=$('draft');f.elements.subject.value=r.subject||'';f.elements.body.value=r.body||'';f.onsubmit=async e=>{e.preventDefault();try{await post('draft',{domain,version:r.version,...Object.fromEntries(new FormData(f))});await load();item(domain)}catch(err){$('error').textContent=err.message}}}
+ if(!r.blocked&&r.stage!=='已关闭'&&!['sending','uncertain'].includes(r.mail_state)&&!['拒绝','退订','硬退信'].includes(r.feedback)&&(r.owner?.trim()||(r.lastInbound&&r.feedback!=='自动回复'))){
+   const review=document.createElement('p'),link=document.createElement('a');
+   link.href='/admin/crm.html?space=team&lead='+encodeURIComponent(r.domain);
+   link.target='_blank';link.rel='noreferrer';link.textContent='转入 CRM ↗';
+   review.append(link,'　由 CRM 主管核实后确认转入。');
+   $('body').firstElementChild.after(review);
+ }
  attachMeeting($('edit'),r);
  for(const k of ['stage','feedback','owner','due','action'])$('edit').elements[k].value=r[k];
  $('edit').onsubmit=async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;try{
@@ -58,10 +65,12 @@ function item(domain){
  if(!$('detail').open)$('detail').showModal();
 }
 async function load(){
+ const firstLoad=!state;
  const res=await fetch('/api/outreach/accounts',{cache:'no-store'});if(res.status===401){$('notice').innerHTML='<a href="/api/admin/analytics-login?target=outreach">使用网站管理员 GitHub 账号登录</a>';return}if(!res.ok)throw Error('读取客户库失败，请核对独立拓客库配置');state=await res.json();selection.clear();
  const m=$('market').value,s=$('stage').value;const markets=[...new Set(state.items.flatMap(r=>r.country.split(/、|及/)))].filter(Boolean).sort();
  $('market').innerHTML=['所有市场',...markets].map(option).join('');$('market').value=markets.includes(m)?m:'所有市场';
- $('stage').innerHTML=['全部阶段',...state.stages].map(option).join('');$('stage').value=state.stages.includes(s)?s:'全部阶段';draw()
+ $('stage').innerHTML=['全部阶段',...state.stages].map(option).join('');$('stage').value=state.stages.includes(s)?s:'全部阶段';draw();
+ if(firstLoad&&location.hash.startsWith('#company='))item(new URLSearchParams(location.hash.slice(1)).get('company'));
 }
 function eligible(r){return state.mailMode!=='off'&&(state.mailMode!=='internal'||r.business_email?.toLowerCase()===state.internalRecipient)&&r.mail_state==='draft'&&!r.blocked&&r.stage==='待审核'&&r.body&&r.business_email}
 async function post(path,data){const r=await fetch('/api/outreach/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const d=await r.json();if(!r.ok)throw Error(d.error||'操作失败');return d}

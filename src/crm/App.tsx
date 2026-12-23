@@ -33,6 +33,8 @@ import {
   BellRing,
   Settings2,
   ChartNoAxesCombined,
+  FileSpreadsheet,
+  Inbox as LeadIcon,
   LibraryBig,
 } from 'lucide-react';
 import { type Data, type Props, dayKey, owners, shift, clock, dateLabel } from './model';
@@ -52,6 +54,18 @@ import { Pool, Release, type PoolOp } from './Pool';
 import { transition, publicStatus } from '../lib/crm/pool.mjs';
 import { trialView, trialHeaders, leaveTrial } from './trial';
 import TeamLogin from './TeamLogin';
+import { BulkImport } from './BulkImport';
+import { LeadReview } from './LeadReview';
+import { OperationsDesk } from './OperationsDesk';
+import { profileOperation, type Customer } from './model';
+import './admission.css';
+
+type LinkMatch = { id: string; name: string; domain: string; company: string };
+class ConfirmLink extends Error {
+  constructor(readonly matches: LinkMatch[]) {
+    super('请确认需要关联的公司。');
+  }
+}
 
 const key = 'nexbody.crm.preview.3';
 class LoginRequired extends Error {}
@@ -66,6 +80,7 @@ const pages = [
   '团队与提醒',
   '客户公海',
   '团队业绩',
+  '待确认线索',
 ];
 const pageIcons = [
   LayoutDashboard,
@@ -78,9 +93,11 @@ const pageIcons = [
   Settings2,
   LibraryBig,
   ChartNoAxesCombined,
+  LeadIcon,
 ];
 type Popup = 'source' | 'search' | 'new' | 'help' | 'identity' | 'reset' | '';
 type Team = {
+  pendingLeads?: number;
   staleSync?: boolean;
   data: Data;
   version: string;
@@ -101,12 +118,16 @@ async function requestTeam(payload?: unknown): Promise<Team> {
     body: payload ? JSON.stringify(payload) : undefined,
   });
   const result = await res.json();
+  if (res.status === 409 && result.confirmations?.length) throw new ConfirmLink(result.confirmations);
   if (res.status === 401 && trialView) location.replace('/');
   if (res.status === 401 && !trialView && payload) location.replace('/admin/crm.html?space=team');
   if (res.status === 401 || res.status === 403)
     throw new LoginRequired(result.error || '请重新登录团队空间。');
   if (!res.ok || !result.data) throw Error(result.error || '团队服务暂时不可用。');
-  return { ...result, staleSync: !!result.sync && Date.now() - Date.parse(result.sync) > 7200000 };
+  return {
+    ...result,
+    staleSync: !!result.sync && Date.now() - Date.parse(result.sync) > 7200000,
+  };
 }
 function demoData(today: string) {
   try {
@@ -317,6 +338,14 @@ export default function App() {
   const [releaseId, setRelease] = useState('');
   const releasing = data.customers.find((c) => c.id === releaseId);
   const [tab, setTab] = useState(0);
+  const [importing, setImporting] = useState(false);
+  const [linkPrompt, askLink] = useState<{
+    items: LinkMatch[];
+    resolve: (approved: boolean) => void;
+  }>();
+  const linkedIds = useRef(new Map<string, string>());
+  const teamMode = !!team && !trialView;
+  const [lead, setLead] = useState('');
   const [filter, setFilter] = useState(filters[0]);
   const [product, setProduct] = useState('');
   const [days, setDays] = useState(30);
@@ -333,7 +362,7 @@ export default function App() {
   const readOnly = !!live;
   const choices = [
     ...new Set([
-      ...(data.members || []).filter((m) => m.active).map((m) => m.name),
+      ...(data.members || []).filter((m) => m.active && m.role !== 'operations').map((m) => m.name),
       ...data.customers.map((c) => c.owner).filter(Boolean),
     ]),
   ];
@@ -351,6 +380,10 @@ export default function App() {
     msgTimer.current = window.setTimeout(() => setToast(''), 2700);
   }
   function go(n: number, q = '') {
+    if (n !== 10 && new URLSearchParams(location.search).has('lead')) {
+      setLead('');
+      history.replaceState(null, '', location.pathname + '?space=team');
+    }
     setRelease('');
     if (n >= 7) setOwner('');
     setFilter(n === 2 && q ? q : filters[0]);
@@ -396,6 +429,11 @@ export default function App() {
       .then((value) => {
         if (!current) return;
         setTeam(value);
+        if (!trialView && params.has('lead') && value.data.canManage) {
+          setLead(params.get('lead') || '');
+          setTab(10);
+          return;
+        }
         const id = params.get('customer');
         if (id && value.data.customers.some((c) => c.id === id)) setSelected(id);
         else if (id) setTab(6);
@@ -482,18 +520,56 @@ export default function App() {
     setPopup('');
     setForm(f);
   }
+  async function persist(ops: unknown[]) {
+    if (!team || saving) throw Error('请稍后再试。');
+    linkedIds.current.clear();
+    setSaving(true);
+    const send = (items: unknown[]) => requestTeam({ version: team.version, ops: items });
+    try {
+      setTeam(await send(ops));
+    } catch (e) {
+      if (!(e instanceof ConfirmLink) || !team.data.canManage) throw e;
+      const yes = await new Promise<boolean>((resolve) => askLink({ items: e.matches, resolve }));
+      askLink(undefined);
+      if (!yes) throw Error('已取消，本次未保存。');
+      const matches = new Map(e.matches.map((m) => [m.id, m.domain]));
+      const revised = ops.map((raw) => {
+        const op = raw as { type: string; id: string; value: Customer };
+        const domain = matches.get(op.id);
+        if (!domain || op.type !== 'customers') return raw;
+        return {
+          ...op,
+          id: domain,
+          link: domain,
+          value: { ...op.value, id: domain, domain },
+        };
+      });
+      setTeam(await send(revised));
+      linkedIds.current = matches;
+    } finally {
+      setSaving(false);
+    }
+  }
+  async function saveProfiles(rows: Customer[]) {
+    if (data.operationsOnly) {
+      await persist(rows.map(profileOperation));
+      if (importing) notify('已导入 ' + rows.length + ' 家客户');
+    } else {
+      await persist(changes(data, { ...data, customers: [...data.customers, ...rows] }));
+      pick('');
+      go(2);
+      notify('已导入 ' + rows.length + ' 家客户');
+    }
+  }
   async function writeTeam(ops: unknown[]) {
     if (!team || saving) return false;
     if (!ops.length) return true;
-    setSaving(true);
     try {
-      setTeam(await requestTeam({ version: team.version, ops }));
+      await persist(ops);
       return true;
     } catch (e) {
       setFailure(e instanceof Error ? e.message : '保存未完成，请重试。');
       return false;
-    } finally {
-      setSaving(false);
     }
   }
   async function poolSubmit(op: PoolOp) {
@@ -517,9 +593,11 @@ export default function App() {
     }
     setSelected('');
     notify(
-      { release: '客户已移入公海', assignPool: '客户已分配给 ' + op.value, rules: '回收规则已更新' }[
-        op.type
-      ] + note,
+      {
+        release: '客户已移入公海',
+        assignPool: '客户已分配给 ' + op.value,
+        rules: '回收规则已更新',
+      }[op.type] + note,
     );
     return true;
   }
@@ -595,7 +673,7 @@ export default function App() {
       setDemo(next);
     }
     setForm(undefined);
-    if (id) setSelected(id);
+    if (id) setSelected(team ? linkedIds.current.get(id) || id : id);
     let text = message;
     try {
       if (!team) localStorage.setItem(key, JSON.stringify(next));
@@ -639,7 +717,10 @@ export default function App() {
           : d.closeDate;
       commit(
         addLog(
-          { ...data, deals: data.deals.map((t) => (t.id === id ? { ...d, stage, closeDate } : t)) },
+          {
+            ...data,
+            deals: data.deals.map((t) => (t.id === id ? { ...d, stage, closeDate } : t)),
+          },
           d.customerId,
           '商机变动',
           d.title + ' · ' + d.stage + ' → ' + stage,
@@ -648,7 +729,11 @@ export default function App() {
       );
     },
   };
-  const actions = { ...p, go, follow: (customerId: string) => edit({ kind: 'follow', customerId }) };
+  const actions = {
+    ...p,
+    go,
+    follow: (customerId: string) => edit({ kind: 'follow', customerId }),
+  };
   const searchRows = customers.filter((c) => matches(c, search)).slice(0, 10);
   const searchDeals = search.trim()
     ? scopedDeals.filter((d) => d.title.toLowerCase().includes(search.trim().toLowerCase())).slice(0, 4)
@@ -705,8 +790,70 @@ export default function App() {
         </button>
       </div>
     );
+  const bulk = teamMode && importing && (
+    <BulkImport data={full} onClose={() => setImporting(false)} onImport={saveProfiles} />
+  );
+  async function refreshWorkspace() {
+    setTeam(await requestTeam());
+  }
+  if (team && data.operationsOnly)
+    return (
+      <>
+        <OperationsDesk
+          data={data}
+          onSave={saveProfiles}
+          onImport={() => setImporting(true)}
+          onRefresh={() => location.reload()}
+          onExit={async () => {
+            const res = await fetch('/api/crm?logout=1', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: '{}',
+            }).catch(() => null);
+            if (res?.ok) location.replace('/admin/crm.html?space=team');
+            else window.alert('退出未完成，请检查网络再试。');
+          }}
+        />
+        {bulk}
+        {toast && (
+          <div className="toast" role="status">
+            {toast}
+          </div>
+        )}
+      </>
+    );
   return (
     <div className={'app' + (collapsed ? ' slim' : '') + (mobile ? ' open-nav' : '')}>
+      {bulk}
+      {linkPrompt && (
+        <Modal title="核对已有拓客记录" close={() => linkPrompt.resolve(false)}>
+          <div className="crm-link-confirm">
+            <p>
+              以下客户匹配到拓客记录。请逐一核对，确认后将采用右侧域名、关联原有邮件，并取消排队中的首封开发信。
+            </p>
+            <ul>
+              {linkPrompt.items.map((m) => (
+                <li key={m.id}>
+                  <b>{m.name}</b>
+                  <ArrowRight size={16} />
+                  <span>
+                    {m.company}
+                    <small>{m.domain}</small>
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <footer>
+              <button className="btn" onClick={() => linkPrompt.resolve(false)}>
+                返回核对
+              </button>
+              <button className="btn primary" onClick={() => linkPrompt.resolve(true)}>
+                确认关联并建档
+              </button>
+            </footer>
+          </div>
+        </Modal>
+      )}
       {mobile && <button aria-label="收起菜单" className="veil" onClick={() => showNav(false)} />}
       <aside className="rail">
         <button className="brand" onClick={() => go(0)} aria-label="返回总览">
@@ -721,6 +868,7 @@ export default function App() {
           <div className="rail-label">工作空间</div>
           {pages.map((name, i) => {
             if (i >= 7 && !data.canManage) return null;
+            if (i === 10 && !teamMode) return null;
             const Icon = pageIcons[i];
             return (
               <button className={tab === i ? 'selected' : ''} key={name} onClick={() => go(i)}>
@@ -729,6 +877,7 @@ export default function App() {
                 {i === 1 && todo.length > 0 && <span className="side-count">{todo.length}</span>}
                 {i === 6 && actionCount > 0 && <span className="side-count">{actionCount}</span>}
                 {i === 8 && inboundPool > 0 && <span className="side-count">{inboundPool}</span>}
+                {i === 10 && !!team?.pendingLeads && <span className="side-count">{team.pendingLeads}</span>}
               </button>
             );
           })}
@@ -803,7 +952,8 @@ export default function App() {
             <div className="live-label">
               <FlaskConical size={15} />
               <span>
-                {data.user} · 脱敏副本　不发邮件，不自动回收{offline ? ' · 刷新失败' : ''}
+                {data.user} · 脱敏副本　不发邮件，不自动回收
+                {offline ? ' · 刷新失败' : ''}
               </span>
               <button onClick={() => void leaveTrial().catch(() => notify('退出未完成，请重试。'))}>
                 退出账号
@@ -814,13 +964,15 @@ export default function App() {
             <div className="live-label live-production">
               <UsersRound size={15} />
               <span>
-                正式 CRM · {data.user} · {data.canManage ? '主管' : '销售'}　
-                {data.emailEnabled ? '会议提醒服务已开启' : '邮件未启用'}　
+                正式 CRM · {data.user} · {data.canManage ? '主管（管理员）' : '销售'} {' · '}
+                {data.emailEnabled ? '会议提醒已开启' : '会议提醒未开启'} {' · '}
                 {team.partial
                   ? '邮箱同步未完成'
                   : team.sync
                     ? 'Ling 邮箱同步于 ' +
-                      new Date(team.sync).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' })
+                      new Date(team.sync).toLocaleString('zh-CN', {
+                        timeZone: 'Asia/Shanghai',
+                      })
                     : '暂无同步记录'}
               </span>
               {team.staleSync && <span className="late">同步已超过 2 小时</span>}
@@ -867,7 +1019,8 @@ export default function App() {
               )}
               {tab === 0 && (
                 <label className="combo">
-                  <CalendarDays size={16} />近 {days} 天<ChevronDown size={14} />
+                  <CalendarDays size={16} />近 {days} 天
+                  <ChevronDown size={14} />
                   <select aria-label="统计周期" value={days} onChange={(e) => setDays(+e.target.value)}>
                     {[7, 30, 60].map((d) => (
                       <option key={d} value={d}>
@@ -883,6 +1036,12 @@ export default function App() {
                   <X size={13} />
                 </button>
               )}
+              {teamMode && tab === 2 && (
+                <button className="btn" onClick={() => setImporting(true)}>
+                  <FileSpreadsheet size={16} />
+                  批量导入
+                </button>
+              )}
               {!readOnly && tab < 6 && (
                 <button className="btn primary" onClick={add}>
                   <Plus size={17} />
@@ -892,6 +1051,32 @@ export default function App() {
             </div>
           </div>
           <div key={rev} className="view">
+            {teamMode && !full.customers.length && (tab === 0 || tab === 2) && (
+              <div className="crm-start">
+                <div>
+                  <b>从第一家客户开始</b>
+                  <p>
+                    手动建档或导入 Excel。
+                    {data.canManage
+                      ? '自动拓客名单单独保留，确认转入后才会计入客户。'
+                      : '只显示分配给你的客户。'}
+                  </p>
+                </div>
+                <button className="btn" onClick={() => edit({ kind: 'customer' })}>
+                  新建客户
+                </button>
+                {tab === 0 && (
+                  <button className="btn" onClick={() => setImporting(true)}>
+                    批量导入
+                  </button>
+                )}
+                {data.canManage && (
+                  <button className="btn" onClick={() => go(10)}>
+                    待确认线索 <ArrowRight size={14} />
+                  </button>
+                )}
+              </div>
+            )}
             {tab === 0 ? (
               <Overview {...actions} days={days} />
             ) : tab === 1 ? (
@@ -937,6 +1122,8 @@ export default function App() {
               <Pool p={{ ...p, ...full }} submit={poolSubmit} />
             ) : tab === 9 && data.canManage ? (
               <TeamReport p={{ ...p, ...full }} />
+            ) : tab === 10 && teamMode && data.canManage ? (
+              <LeadReview key={team?.sync} data={full} initialDomain={lead} onDone={refreshWorkspace} />
             ) : (
               data.canManage && <Directory data={data} commit={commit} />
             )}
@@ -1166,6 +1353,20 @@ export default function App() {
             </div>
           ) : (
             <div className="chooser tips">
+              {teamMode && (
+                <>
+                  <h3>添加正式客户</h3>
+                  <p>
+                    进入「客户管理」新建客户或下载 Excel 模板批量导入，每次最多 100
+                    家。系统会核对公司名、域名和邮箱。
+                  </p>
+                  {data.canManage && (
+                    <p>
+                      打开「待确认线索」，核实有效回复或历史归属后选择负责人，确认转入。只想暂时搁置可点「忽略」。
+                    </p>
+                  )}
+                </>
+              )}
               <h3>从待办开始</h3>
               <p>
                 在「销售工作台」打开待我方回复的客户，查阅往来记录。实际回信后，点击「记录跟进」，写下下一步和跟进日期。
@@ -1187,7 +1388,9 @@ export default function App() {
               <p>
                 {trialView
                   ? '当前为本机隔离试用。客户和往来记录已脱敏，销售归属为模拟分配。只有退出并使用另一账号登录才会改变访问权限。'
-                  : '演示空间仅在本机保存虚构数据，不会触发发信。现有拓客库通过官网授权只读查询，按建档或核验日期统计新增，回信按条数计，不含系统通知。成员视图仅用来筛选。'}
+                  : teamMode
+                    ? '正式 CRM 只统计已建档客户。自动拓客名单独立保存，转入不会自动创建商机或发送开发信。'
+                    : '演示空间仅在本机保存虚构数据，不会触发发信。现有拓客库通过官网授权只读查询，按建档或核验日期统计新增，回信按条数计，不含系统通知。成员视图仅用来筛选。'}
               </p>
               <button className="textlink" onClick={() => dialog('source')}>
                 <Database size={16} />

@@ -1,0 +1,195 @@
+.ops-desk {
+  --ops-pad: max(24px, (100vw - 1216px) / 2);
+}
+.ops-desk > header,
+.ops-head,
+.ops-tools,
+.ops-tools label,
+.ops-list > footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ops-desk > header {
+  padding: 14px var(--ops-pad);
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.ops-desk > header > b {
+  margin-right: auto;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.8px;
+}
+.ops-desk > header > b span {
+  color: var(--accent);
+}
+.ops-desk > header > strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ops-desk > section {
+  padding: 32px var(--ops-pad);
+}
+.ops-head {
+  margin-bottom: 20px;
+}
+.ops-head > div,
+.ops-list > footer span {
+  margin-right: auto;
+}
+.ops-list {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: var(--lift);
+}
+.ops-tools {
+  padding: 12px 18px;
+  gap: 18px;
+}
+.ops-tools > button {
+  font-size: 14px;
+  color: var(--muted);
+  padding-block: 6px;
+  font-weight: 550;
+}
+.ops-tools > button span {
+  padding: 2px 6px;
+  background: var(--bg);
+  border-radius: 6px;
+  font-size: 12px;
+}
+.ops-tools > button[aria-pressed='true'] {
+  color: var(--accent);
+}
+.ops-tools > button[aria-pressed='true'] span {
+  background: var(--soft);
+}
+.ops-tools label {
+  margin-left: auto;
+  width: min(40%, 320px);
+  padding: 7px 10px;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.ops-tools label:focus-within {
+  border-color: var(--accent);
+}
+.ops-tools input {
+  width: 100%;
+  outline: none;
+  border: none;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--ink);
+}
+.ops-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1.35fr) minmax(0, 0.8fr) 90px 18px;
+  gap: 14px;
+  align-items: center;
+  width: 100%;
+  padding: 13px 18px;
+  border-top: 1px solid var(--line);
+  text-align: left;
+  font-size: 13px;
+}
+.ops-line > span:first-child {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ops-line span:not(.crm-mark),
+.ops-line small,
+.ops-line b {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ops-line small,
+.ops-line b {
+  display: block;
+}
+.ops-line b {
+  font-size: 14px;
+}
+.ops-line small,
+.ops-list > footer,
+.ops-labels,
+.ops-line > svg {
+  color: var(--muted);
+  font-size: 12px;
+}
+.ops-list > footer {
+  border-top: 1px solid var(--line);
+  padding: 9px 18px;
+}
+.ops-desk .editor footer .late {
+  color: #b53230;
+}
+.ops-labels,
+button.ops-line:hover {
+  background: var(--bg);
+}
+.ops-labels {
+  padding-block: 9px;
+}
+button.ops-line:hover > svg {
+  color: var(--accent);
+}
+@media (max-width: 850px) {
+  .ops-line {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 0.55fr) 18px;
+  }
+  .ops-line > span:nth-child(2),
+  .ops-line > span:nth-child(5) {
+    display: none;
+  }
+}
+@media (max-width: 650px) {
+  .ops-desk {
+    --ops-pad: 14px;
+  }
+  .ops-desk > header {
+    gap: 6px;
+  }
+  .ops-desk > header > b {
+    font-size: 15px;
+    white-space: nowrap;
+  }
+  .ops-desk > header > .crm-mark,
+  .ops-line > span:nth-child(4) {
+    display: none;
+  }
+  .ops-head,
+  .ops-tools {
+    flex-wrap: wrap;
+  }
+  .ops-head > div,
+  .ops-tools label {
+    width: 100%;
+  }
+  .ops-tools,
+  .ops-line {
+    padding-inline: 12px;
+    gap: 8px;
+  }
+  .ops-line {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) 16px;
+  }
+  .ops-line .crm-mark {
+    display: none;
+  }
+  .ops-desk .editor footer {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .ops-desk .editor footer .late {
+    width: 100%;
+  }
+}

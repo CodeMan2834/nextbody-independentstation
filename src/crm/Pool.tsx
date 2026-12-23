@@ -187,7 +187,8 @@ function Assign({ c, p, submit, close }: { c: Customer; p: Props; submit: Submit
     status = publicStatus(c),
     can = ['可分配', '客户来信'].includes(status);
   const [to, set] = useState('');
-  const candidates = p.members?.filter((m) => m.active && m.name !== pool.priorOwner) || [];
+  const candidates =
+    p.members?.filter((m) => m.active && m.role !== 'operations' && m.name !== pool.priorOwner) || [];
   return (
     <Modal title={can ? '重新分配' : '回收详情'} close={close}>
       <form

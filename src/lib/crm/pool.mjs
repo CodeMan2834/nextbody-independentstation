@@ -78,7 +78,10 @@ export function transition(data, op, actor, admin, now = Date.now(), automatic =
     if (!admin) fail('仅主管可分配公海客户。', 403);
     if (c.pool?.state !== 'public' || !['可分配', '客户来信'].includes(publicStatus(c, now)))
       fail('当前不满足分配条件。');
-    if (!data.members?.some((m) => m.active && m.name === op.value) || c.pool.priorOwner === op.value)
+    if (
+      !data.members?.some((m) => m.active && m.role !== 'operations' && m.name === op.value) ||
+      c.pool.priorOwner === op.value
+    )
       fail('请选择与原负责人不同的在职成员。');
     result.owner = op.value;
     result.pool = { ...c.pool, state: 'assigned', assignedAt: at };

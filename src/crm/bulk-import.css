@@ -1,0 +1,147 @@
+.crm-modal:has(.bulk-import) {
+  width: min(900px, calc(100% - 28px));
+}
+.bulk-import {
+  padding: 20px 24px 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.bulk-import p,
+.bulk-import small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.7;
+}
+.bulk-import .bi-line,
+.bulk-import .bi-owner,
+.bulk-import .bi-file,
+.bulk-import .bi-actions > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.bulk-import .bi-line {
+  justify-content: space-between;
+}
+.bulk-import .bi-line > div:first-child {
+  flex: 1 1 300px;
+}
+.bulk-import .bi-line b + p {
+  margin-top: 4px;
+}
+.bulk-import .bi-file {
+  text-align: left;
+  justify-content: center;
+  border: 1px dashed #b0a8ee;
+  border-radius: 12px;
+  background: #f8f8ff;
+  color: #5142ce;
+  padding: 20px 12px;
+  overflow-wrap: anywhere;
+}
+.bulk-import .bi-file:hover {
+  background: var(--soft);
+}
+.bulk-import .bi-file small {
+  display: block;
+  margin-top: 2px;
+}
+.bulk-import .bi-owner select {
+  min-width: 132px;
+  max-width: 100%;
+  padding: 7px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+}
+.bulk-import .bi-preview {
+  max-height: 35dvh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.bulk-import .bi-preview table {
+  border-spacing: 0;
+  border-collapse: separate;
+  width: max-content;
+  text-align: left;
+  font-size: 13px;
+}
+.bulk-import .bi-preview th,
+.bulk-import .bi-preview td {
+  padding: 9px 11px;
+  white-space: normal;
+  max-width: 240px;
+  overflow-wrap: anywhere;
+  text-align: left;
+  background: white;
+}
+.bulk-import .bi-preview th {
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+  white-space: nowrap;
+  font-weight: 550;
+  z-index: 1;
+}
+.bulk-import .bi-preview td {
+  border-top: 1px solid var(--line);
+}
+.bulk-import .bi-preview tr > :first-child {
+  position: sticky;
+  left: 0;
+}
+.bulk-import .bi-preview th:first-child {
+  z-index: 2;
+}
+.bulk-import .bi-preview td:nth-child(2) {
+  min-width: 130px;
+  max-width: 170px;
+  font-weight: 550;
+}
+.bulk-import .bi-warning,
+.bulk-import .bi-alert {
+  color: #ab4224;
+  font-size: 13px;
+}
+.bulk-import .bi-warning input {
+  vertical-align: middle;
+}
+.bulk-import .bi-valid {
+  color: #0c7664;
+}
+.bulk-import .bi-alert {
+  background: #fff3ef;
+  border-radius: 8px;
+  padding: 10px 14px;
+  overflow-wrap: anywhere;
+}
+.bulk-import .bi-actions {
+  background: white;
+  border-top: 1px solid var(--line);
+  padding: 16px 0;
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+}
+@media (max-width: 580px) {
+  .bulk-import {
+    padding: 14px 14px 0;
+    gap: 12px;
+  }
+  .bulk-import .bi-actions > div {
+    margin-left: auto;
+  }
+  .bulk-import .bi-file {
+    text-align: center;
+    padding: 12px;
+  }
+  .bulk-import .bi-preview td:nth-child(2) {
+    min-width: 90px;
+    max-width: 102px;
+  }
+  .bulk-import .bi-preview td:nth-child(3) {
+    max-width: 128px;
+  }
+}

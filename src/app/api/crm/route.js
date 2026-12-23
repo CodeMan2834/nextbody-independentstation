@@ -12,7 +12,10 @@ export const maxDuration = 60;
 const reply = (body, status = 200) =>
   NextResponse.json(body, {
     status,
-    headers: { 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex' },
+    headers: {
+      'Cache-Control': 'private, no-store',
+      'X-Robots-Tag': 'noindex',
+    },
   });
 function daily(req) {
   const secret = process.env.CRON_SECRET;
@@ -63,7 +66,11 @@ async function run(req) {
       // Fetch the inbox and Sent folder only. Never run the outreach dispatch job here.
       try {
         const result = await syncInbox(db);
-        return reply({ ok: true, busy: !!result.busy, partial: !!result.partial });
+        return reply({
+          ok: true,
+          busy: !!result.busy,
+          partial: !!result.partial,
+        });
       } catch {
         return reply({ error: 'Ling 邮箱同步未完成，请检查邮箱服务或稍后重试。' }, 503);
       }
@@ -85,9 +92,14 @@ async function run(req) {
       });
     return reply(result);
   } catch (e) {
-    if (e.publicMessage) return reply({ error: e.publicMessage }, e.status);
+    if (e.publicMessage) return reply({ error: e.publicMessage, confirmations: e.confirmations }, e.status);
     if (e.name === 'ZodError' || e instanceof SyntaxError)
-      return reply({ error: '请检查字段格式和长度。' + (e.issues?.[0]?.path?.join('.') || '') }, 400);
+      return reply(
+        {
+          error: '请检查字段格式和长度。' + (e.issues?.[0]?.path?.join('.') || ''),
+        },
+        400,
+      );
     return reply({ error: '团队数据暂时不可用，请刷新或核对拓客库配置。' }, 503);
   } finally {
     db?.close();

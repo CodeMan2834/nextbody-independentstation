@@ -508,7 +508,7 @@ export function Editor({
     if (
       meeting.status === '已确认' &&
       offsets.length &&
-      !data.members?.some((m) => m.active && m.name === lead)
+      !data.members?.some((m) => m.active && m.role !== 'operations' && m.name === lead)
     )
       return setError('请选择会议负责人或取消邮件提醒。');
     if (meeting.status === '已完成' && !meeting.note) return setError('请记录会议结论。');

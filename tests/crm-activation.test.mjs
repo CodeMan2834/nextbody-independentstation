@@ -20,7 +20,10 @@ const { outputFiles } = await build({
     {
       name: 'memory-only',
       setup(b) {
-        b.onResolve({ filter: /^@libsql\/client$/ }, () => ({ path: 'fixture', namespace: 'memory' }));
+        b.onResolve({ filter: /^@libsql\/client$/ }, () => ({
+          path: 'fixture',
+          namespace: 'memory',
+        }));
         b.onLoad({ filter: /.*/, namespace: 'memory' }, () => ({
           contents: `
             import { createClient as memory } from 'sqlite-fixture';
@@ -96,13 +99,29 @@ test('activation requires production, does not reset opt-outs, and never implies
   });
   const first = await workspace('101');
   assert.equal(first.data.members[0].notify, true);
-  await workspace('101', { version: first.version, ops: [{ type: 'notify', id: '101', value: false }] });
+  await workspace('101', {
+    version: first.version,
+    ops: [{ type: 'notify', id: '101', value: false }],
+  });
   assert.equal((await workspace('101')).data.members[0].notify, false);
   assert.equal((await reconcile(true)).recycled, 0);
   process.env.CRM_AUTO_RECYCLE_ENABLED = 'false';
   assert.equal((await reconcile(true)).recycled, 0);
   process.env.CRM_AUTO_RECYCLE_ENABLED = 'true';
   assert.equal((await reconcile(false)).recycled, 0);
+  // Automated leads cannot enter the pool. Explicitly admit the assigned company first.
+  assert.equal((await workspace('101')).data.customers.length, 0);
+  assert.equal((await reconcile(true)).recycled, 0);
+  const value = service.teamSnapshot.single({
+    ...company,
+    owner: 'Manager',
+    mail_state: 'sent',
+  });
+  delete value.history;
+  await workspace('101', {
+    version: (await workspace('101')).version,
+    ops: [{ type: 'customers', id: company.domain, value, link: company.domain }],
+  });
   assert.equal((await workspace('101')).data.customers[0].pool, undefined);
   assert.equal((await reconcile(true)).recycled, 1);
   assert.equal((await workspace('101')).data.customers[0].pool.state, 'public');
