@@ -76,7 +76,7 @@
       "features": [
         "Automatic anatomical landmark recognition with manual correction",
         "Posture Assessment covering angles, asymmetry, risk levels, and scoring",
-        "Body Composition Analysis with nearly 40 metrics and segmental insights",
+        "Body Composition Analysis with 38 metrics and segmental insights",
         "Mobility Assessment for cervical lateral flexion and arm elevation",
         "Automated Body Assessment with voice guidance and position recognition",
         "Assessment Reports & Data Management supporting sharing, printing, branding, and data upload"
