@@ -42,7 +42,7 @@
         },
         {
           "label": "Vision sensor",
-          "value": "3D depth vision camera sensor"
+          "value": "1080p RGB Camera (1920 × 1080)"
         },
         {
           "label": "Body composition",
@@ -54,7 +54,7 @@
         },
         {
           "label": "Languages",
-          "value": "Chinese, English, French, Thai, Russian, Portuguese, Spanish and Ukrainian; additional languages customizable"
+          "value": "Chinese, English, French, Russian, Portuguese, Spanish, Intalian, Turkish and Ukrainian; additional languages customizable"
         },
         {
           "label": "Reporting",
