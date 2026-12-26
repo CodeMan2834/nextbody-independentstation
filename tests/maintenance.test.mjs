@@ -35,7 +35,7 @@ test('Google remains disconnected without consent, when declined, storage is blo
   }
 });
 test('explicit consent loads exactly one GA tag, keeps advertising denied, and does not manually duplicate history page views', () => {
-  const b = browser(); b.storage.set('nexbody-google-analytics-consent','granted'); b.emit('nexbody:google-consent');
+  const b = browser(); b.storage.set('nexbody-google-analytics-consent','granted'); b.emit('nexbody:optional-consent');
   assert.equal(b.tags.length, 1);
   assert.equal(b.tags[0].src, 'https://www.googletagmanager.com/gtag/js?id=G-MGHS9TX3JG');
   const commands = b.commands();
@@ -48,7 +48,7 @@ test('explicit consent loads exactly one GA tag, keeps advertising denied, and d
   assert.equal(b.commands().filter(args => args[1] === 'page_view').length, 0);
 });
 test('withdrawal disables future events and clears only accessible GA cookies', () => {
-  const b = browser({choice:'granted'}); b.storage.set('nexbody-google-analytics-consent','denied'); b.emit('nexbody:google-consent');
+  const b = browser({choice:'granted'}); b.storage.set('nexbody-google-analytics-consent','denied'); b.emit('nexbody:optional-consent');
   assert.equal(b.sandbox['ga-disable-G-MGHS9TX3JG'],true);
   const count = b.commands().length; b.emit('nexbody:inquiry-success'); assert.equal(b.commands().length,count);
   assert.ok(b.cookies.some(value => value.startsWith('_ga=;')));
