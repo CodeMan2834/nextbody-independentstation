@@ -48,8 +48,8 @@ function reportView(session) {
       <section class="delivery" aria-label="邮件通知">
         <h2>通知设置</h2>
         <dl class="addresses">
-          <dt>发件人</dt><dd>info@nexbodyfit.com</dd>
-          <dt>固定收件人</dt><dd>lynn@nexbodyfit.com</dd>
+          <dt>发件人</dt><dd><!--email_off-->info@nexbodyfit.com<!--/email_off--></dd>
+          <dt>固定收件人</dt><dd><!--email_off-->lynn@nexbodyfit.com<!--/email_off--></dd>
         </dl>
         <div id="result" role="status" aria-live="polite" aria-atomic="true" data-tone="neutral">
           <strong id="state">等待检查</strong>
@@ -66,7 +66,7 @@ function reportView(session) {
     </form>
     ${canSend ? `<dialog id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-text">
       <h2 id="confirm-title">确认发送通知？</h2>
-      <p id="confirm-text">将本次检查的问题详情发送给 <strong>lynn@nexbodyfit.com</strong>。邮件发送后无法撤回。</p>
+      <p id="confirm-text">将本次检查的问题详情发送给 <strong><!--email_off-->lynn@nexbodyfit.com<!--/email_off--></strong>。邮件发送后无法撤回。</p>
       <div class="actions">
         <button type="button" id="cancel" autofocus>取消</button>
         <button type="button" id="confirm-send" class="primary">确认发送</button>

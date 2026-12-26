@@ -5,7 +5,8 @@ import { parseIssue } from './issue.mjs';
 import { renderIssuePage } from './view.mjs';
 
 const headers = {
-  'Cache-Control': 'private, no-store, max-age=0',
+  // Keep the authenticated address preview readable without CDN-injected scripts.
+  'Cache-Control': 'private, no-store, no-transform, max-age=0',
   'Vary': 'Cookie, Authorization',
   'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   'Referrer-Policy': 'no-referrer',

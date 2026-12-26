@@ -54,6 +54,7 @@ test('anonymous HTML is login only; foreign credentials, URL credentials and pre
   const html=await response.text();
   assert.match(html,/id="login"/);assert.doesNotMatch(html,/lynn@|id="report"|analytics\.js|meta-pixel/);
   assert.match(response.headers.get('cache-control'),/no-store/);
+  assert.match(response.headers.get('cache-control'),/no-transform/);
   assert.match(response.headers.get('content-security-policy'),/frame-ancestors 'none'/);
   for (const options of [{},{cookie:'nexbody-analytics-admin=fake'},{cookie:'nexbody-outreach-intake=fake'},{key:'wrong'}]) {
     assert.equal((await request(body, {browser:true, ...options})).status,401);
@@ -71,6 +72,9 @@ test('Dot can inspect via browser and bearer but cannot send or inherit an opera
   const cookie=await login(dot);
   const page=await (await request(undefined,{cookie})).text();
   assert.match(page,/Dot · 仅检查/);
+  for (const address of ['info@nexbodyfit.com', 'lynn@nexbodyfit.com']) {
+    assert.ok(page.includes('<!--email_off-->' + address + '<!--/email_off-->'));
+  }
   assert.doesNotMatch(page,/name="(?:to|from|cc|bcc|recipient)"|id="confirm-send"/);
   for (const options of [{key:dot},{browser:true,cookie},{browser:true,key:dot,cookie:await login(admin)}]) {
     const result=await (await request(body,options)).json();
