@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>网站询盘 · NEXBODY</title>
+  <link rel="stylesheet" href="/admin/analytics.css">
+  <link rel="stylesheet" href="/admin/inquiries.css">
+  <script defer src="/admin/inquiries.js"></script>
+</head>
+<body>
+  <a class="skip" href="#inbox">跳至网站询盘</a>
+  <div class="app">
+    <aside class="rail">
+      <a class="brand" href="/">NEXBODY<span>WEBSITE INTELLIGENCE</span></a>
+      <p class="rail-label">运营工作台</p>
+      <nav aria-label="运营工作台">
+        <a href="/admin/inquiries.html" aria-current="page">网站询盘</a>
+        <a href="/admin/index.html">内容管理</a>
+        <a href="/admin/analytics.html">数据看板</a>
+      </nav>
+      <div class="rail-bottom">
+        <a href="/admin/manual.html">操作手册 ↗</a>
+        <p>NEXBODY · OPERATIONS</p>
+      </div>
+    </aside>
+    <main id="inbox">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">NEXBODY / INQUIRIES</p>
+          <h1>网站询盘</h1>
+          <p class="subtitle">仅显示功能上线后的新提交。客户资料不会自动导入 CRM。</p>
+        </div>
+        <button id="refresh" type="button">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8m0-6v6h-6"/>
+          </svg>
+          刷新
+        </button>
+      </header>
+      <section class="panel" aria-label="询盘记录">
+        <div class="tools" id="tools" hidden>
+          <div role="group" aria-label="按提交来源筛选">
+            <button type="button" data-source="" aria-pressed="true">全部来源</button>
+            <button type="button" data-source="contact" aria-pressed="false">联系页</button>
+            <button type="button" data-source="distributors" aria-pressed="false">经销商申请页</button>
+          </div>
+          <span id="count"></span>
+        </div>
+        <div id="notice" role="status" aria-atomic="true">
+          <strong id="status">正在读取询盘…</strong>
+          <p id="hint"></p>
+          <a id="login" href="/api/admin/analytics-login?target=inquiries" hidden>使用 GitHub 登录</a>
+        </div>
+        <noscript>请启用 JavaScript 后重新打开询盘列表。</noscript>
+        <table id="records" tabindex="-1" aria-label="询盘记录，按提交时间从新到旧排列" hidden>
+          <thead>
+            <tr>
+              <th scope="col">公司 / 国家或地区</th>
+              <th scope="col">咨询类型</th>
+              <th scope="col">客户类型</th>
+              <th scope="col">来源 / 意向产品</th>
+              <th scope="col">邮件通知</th>
+              <th scope="col">北京时间 / 编号</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <nav id="pagination" aria-label="询盘翻页" hidden>
+          <button type="button" id="previous">上一页</button>
+          <span id="page"></span>
+          <button type="button" id="next">下一页</button>
+        </nav>
+      </section>
+      <p class="note" id="guide" hidden>在通知邮件中搜索询盘编号，查看联系方式与留言。邮件服务商受理后，仍需在收件箱确认是否送达。</p>
+    </main>
+  </div>
+</body>
+</html>

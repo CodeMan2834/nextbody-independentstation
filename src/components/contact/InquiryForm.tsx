@@ -1,36 +1,59 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Loader2 } from "lucide-react";
+import { Combobox } from "@base-ui/react/combobox";
+import { Check, ChevronDown, Loader2 } from "lucide-react";
 import { submitInquiry } from "@/actions/submit-inquiry";
 import type { InquiryFormData } from "@/actions/submit-inquiry";
-
-const COUNTRIES = [
-  "United Arab Emirates",
-  "Saudi Arabia",
-  "Qatar",
-  "Kuwait",
-  "Oman",
-  "Bahrain",
-  "Thailand",
-  "Indonesia",
-  "Malaysia",
-  "Vietnam",
-  "Philippines",
-  "Other",
-];
-
-const PRODUCTS = ["Nexbody-X60", "OneScan", "F20", "Multiple / Not Sure"];
+import { BUSINESS_TYPES, COUNTRIES, INQUIRY_TYPES, PRODUCTS, matchesCountry } from "@/lib/inquiry-options";
 
 const fieldClass =
-  "w-full rounded-lg border border-[var(--surface-border)] bg-[var(--card)] px-4 py-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-dim)] focus:border-[var(--brand)] focus:outline-none focus:ring-1 focus:ring-[var(--brand)]";
+  "min-w-0 w-full rounded-lg border border-white/15 bg-[var(--card)] px-3 py-3 text-base sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--brand)] focus:outline-none focus:ring-1 focus:ring-[var(--brand)]";
 
 const labelClass = "mb-2 block text-sm font-medium text-[var(--text-primary)]";
 
-export function InquiryForm() {
+function CountryPicker() {
+  return (
+    <Combobox.Root name="country" items={COUNTRIES} filter={matchesCountry} required autoHighlight autoComplete="country-name">
+      <Combobox.InputGroup className="relative">
+        <Combobox.Input
+          id="country"
+          className={`${fieldClass} pr-11`}
+          placeholder="Search country or region"
+          onFocus={event => event.currentTarget.select()}
+        />
+        <Combobox.Trigger aria-label="Show countries and regions" className="absolute inset-y-0 right-0 grid w-11 place-items-center text-[var(--text-muted)]">
+          <ChevronDown size={17} aria-hidden />
+        </Combobox.Trigger>
+      </Combobox.InputGroup>
+      <Combobox.Portal>
+        <Combobox.Positioner sideOffset={6} className="z-[100] w-[var(--anchor-width)]">
+          <Combobox.Popup className="rounded-lg border border-white/15 bg-[var(--card)] text-sm text-[var(--text-primary)] shadow-2xl">
+            <Combobox.Empty className="p-3 text-[var(--text-muted)] empty:hidden">No match. Try another name or select Other.</Combobox.Empty>
+            <Combobox.List className="max-h-[min(16rem,var(--available-height))] scroll-py-1 overflow-y-auto overscroll-contain p-1 empty:hidden">
+              {(country: string) => (
+                <Combobox.Item
+                  key={country}
+                  value={country}
+                  className="flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-md px-3 py-2 data-highlighted:bg-[var(--brand)] data-highlighted:text-white"
+                >
+                  {country}
+                  <Combobox.ItemIndicator><Check size={16} aria-hidden /></Combobox.ItemIndicator>
+                </Combobox.Item>
+              )}
+            </Combobox.List>
+          </Combobox.Popup>
+        </Combobox.Positioner>
+      </Combobox.Portal>
+    </Combobox.Root>
+  );
+}
+
+export function InquiryForm({ distributor = false, submitLabel }: { distributor?: boolean; submitLabel?: string }) {
   const router = useRouter();
-  const submissionId = useRef<string | undefined>(undefined);
+  const submission = useRef<{ payload: string; id: string; analyticsId?: string } | null>(null);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
@@ -44,20 +67,31 @@ export function InquiryForm() {
       email: (formData.get("email") as string)?.trim(),
       phone: (formData.get("phone") as string)?.trim(),
       company: (formData.get("company") as string)?.trim(),
-      country: formData.get("country") as string,
-      productInterest: (formData.get("productInterest") as string) || undefined,
+      country: formData.get("country") as InquiryFormData["country"],
+      businessType: formData.get("businessType") as InquiryFormData["businessType"],
+      inquiryType: formData.get("inquiryType") as InquiryFormData["inquiryType"],
+      source: distributor ? "distributors" : "contact",
+      productInterest: (formData.get("productInterest") || undefined) as InquiryFormData["productInterest"],
       message: (formData.get("message") as string)?.trim() || undefined,
     };
 
+    // Retries of an unchanged inquiry use the same key even if analytics is disabled.
+    const payload = JSON.stringify(data);
+    if (submission.current?.payload !== payload) {
+      submission.current = { payload, id: crypto.randomUUID() };
+    }
+    const attempt = submission.current;
     startTransition(async () => {
       let analyticsId: string | undefined;
       try {
         if (localStorage.getItem("nexbody-analytics-optout") !== "true" && localStorage.getItem("nexbody-analytics-consent") !== "denied" && document.documentElement.dataset.analyticsDisabled !== "true" && navigator.doNotTrack !== "1" && !(navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl) {
-          submissionId.current ||= crypto.randomUUID();
-          analyticsId = submissionId.current;
+          attempt.analyticsId ||= crypto.randomUUID();
+          analyticsId = attempt.analyticsId;
         }
       } catch { /* Statistics is optional; the form must work with browser storage blocked. */ }
-      const result = await submitInquiry(data, analyticsId);
+      const result = await submitInquiry(data, analyticsId, attempt.id).catch(() => ({
+        success: false as const, error: "Connection interrupted. Please try again.",
+      }));
       if (result.success) {
         window.dispatchEvent(new Event("nexbody:inquiry-success"));
         router.push("/success");
@@ -68,8 +102,26 @@ export function InquiryForm() {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6" noValidate>
-      <div className="grid gap-6 md:grid-cols-2">
+    <form onSubmit={handleSubmit} className="@container space-y-5">
+      <div className="grid gap-5 @lg:grid-cols-2 [&>div]:min-w-0">
+        <div>
+          <label htmlFor="inquiryType" className={labelClass}>Inquiry Type *</label>
+          {distributor ? (
+            <input id="inquiryType" name="inquiryType" className={fieldClass} readOnly value="Distributor Partnership" />
+          ) : (
+            <select id="inquiryType" name="inquiryType" className={fieldClass} required defaultValue="">
+              <option value="" disabled>Select inquiry type</option>
+              {INQUIRY_TYPES.map(type => <option key={type}>{type}</option>)}
+            </select>
+          )}
+        </div>
+        <div>
+          <label htmlFor="businessType" className={labelClass}>Business Type *</label>
+          <select id="businessType" name="businessType" className={fieldClass} required defaultValue="">
+            <option value="" disabled>Select business type</option>
+            {BUSINESS_TYPES.map(type => <option key={type}>{type}</option>)}
+          </select>
+        </div>
         <div>
           <label htmlFor="fullName" className={labelClass}>
             Full Name *
@@ -114,9 +166,9 @@ export function InquiryForm() {
             className={fieldClass}
             placeholder="+971 50 123 4567"
           />
-          <p className="mt-1.5 text-xs text-[var(--text-dim)]">
+          <span className="mt-1.5 block text-xs text-[var(--text-muted)]">
             Include country code (e.g. +971, +966, +66)
-          </p>
+          </span>
         </div>
 
         <div>
@@ -130,62 +182,38 @@ export function InquiryForm() {
             required
             autoComplete="organization"
             className={fieldClass}
-            placeholder="Clinic, gym or research lab"
+            placeholder={distributor ? "Your company name" : "Clinic, gym or research lab"}
           />
         </div>
 
-        <div className="md:col-span-2">
+        <div>
           <label htmlFor="country" className={labelClass}>
-            Country *
+            Country / Region *
           </label>
-          <select
-            id="country"
-            name="country"
-            required
-            defaultValue=""
-            className={fieldClass}
-          >
-            <option value="" disabled>
-              Select country
-            </option>
-            {COUNTRIES.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
+          <CountryPicker />
+        </div>
+        <div>
+          <label htmlFor="productInterest" className={labelClass}>Product Interest</label>
+          <select id="productInterest" name="productInterest" defaultValue="" className={fieldClass}>
+            <option value="">Select product (optional)</option>
+            {PRODUCTS.map(product => <option key={product}>{product}</option>)}
           </select>
         </div>
       </div>
 
       <div>
-        <label htmlFor="productInterest" className={labelClass}>
-          Product Interest
-        </label>
-        <select
-          id="productInterest"
-          name="productInterest"
-          defaultValue=""
-          className={fieldClass}
-        >
-          <option value="">Select product (optional)</option>
-          {PRODUCTS.map((p) => (
-            <option key={p} value={p}>
-              {p}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <div>
         <label htmlFor="message" className={labelClass}>
-          Message
+          {distributor ? "Markets & Distribution Experience" : "Message"}
         </label>
         <textarea
           id="message"
           name="message"
           rows={4}
-          className={`${fieldClass} resize-none`}
-          placeholder="Tell us about your facility — specialty, locations, and which system you want to see."
+          maxLength={5000}
+          className={`${fieldClass} resize-y`}
+          placeholder={distributor
+            ? "Which markets do you cover? Tell us about your customers and the equipment you distribute."
+            : "Tell us about your facility, locations and which system you want to see."}
         />
       </div>
 
@@ -198,6 +226,11 @@ export function InquiryForm() {
         </div>
       )}
 
+      <span className="block text-xs leading-relaxed text-[var(--text-muted)]">
+        We use your details to respond to your request.{" "}
+        <Link href="/privacy" className="underline underline-offset-2 hover:text-white">Privacy Policy</Link>
+      </span>
+
       <button
         type="submit"
         disabled={isPending}
@@ -209,7 +242,7 @@ export function InquiryForm() {
             Sending...
           </>
         ) : (
-          "Send Inquiry"
+          submitLabel || (distributor ? "Submit Application" : "Send Inquiry")
         )}
       </button>
     </form>

@@ -1,0 +1,97 @@
+:root { --muted: #52667d; }
+.rail nav a { padding: 11px 15px; border-radius: 7px; }
+.rail nav a:hover { background: #1a385b; color: white; }
+.rail nav [aria-current] { background: #234469; color: white; box-shadow: inset 3px 0 #74c7ff; }
+.subtitle { text-wrap: pretty; }
+.topbar button, .panel button, #login {
+  min-height: 40px;
+  padding: 8px 15px;
+  border-radius: 6px;
+  border: 1px solid #ccd8e4;
+  background: white;
+  color: var(--ink);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.topbar button, #login {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: white;
+  background: var(--blue);
+  border-color: var(--blue);
+}
+.topbar button:enabled:hover, #login:hover { background: #184da3; }
+.panel { padding: 0; container-type: inline-size; }
+.tools, #pagination { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 16px 20px; }
+.tools { justify-content: space-between; border-bottom: 1px solid var(--line); }
+.tools [role="group"] { display: flex; gap: 4px; }
+.tools button { border-color: transparent; padding-inline: 12px; color: var(--muted); }
+.tools button[aria-pressed="true"] { color: #164f9c; background: #e7f0fd; font-weight: 600; }
+.panel button:enabled:hover { background: #eef4fc; color: var(--blue); }
+#count, #page { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+#notice { padding: clamp(42px, 8vw, 104px) 20px; text-align: center; }
+#notice strong { font-size: 17px; }
+#hint { margin: 8px auto 0; color: var(--muted); }
+#login { margin-top: 22px; }
+#records { table-layout: fixed; }
+th, td { padding: 16px 10px; }
+th { color: var(--muted); font-size: 12px; font-weight: 600; }
+th:first-child, td:first-child { padding-left: 20px; }
+th:first-child { width: 21%; }
+th:nth-child(4) { width: 16%; }
+th:nth-child(5) { width: 106px; }
+th:last-child { width: 148px; }
+td { font-size: 13px; overflow-wrap: anywhere; }
+td strong { font-size: 14px; color: var(--navy); }
+td small { display: block; margin-top: 3px; color: var(--muted); font-size: 12px; }
+td code { letter-spacing: .04em; font-size: 12px; user-select: all; }
+tbody tr:last-child td { border: 0; }
+tbody tr:hover { background: #f7faff; }
+.state { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; }
+.state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.accepted { color: #097060; }
+.pending { color: #895404; }
+.failed { color: #ae3030; }
+#pagination { justify-content: flex-end; border-top: 1px solid var(--line); }
+.note { margin: -6px 2px 0; }
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .rail nav a { padding: 10px 4px; text-align: center; font-size: 13px; }
+  .rail-bottom { display: none; }
+  .rail { padding: 14px 18px 16px; }
+  .rail nav { margin-top: 10px; }
+  .topbar { gap: 10px; margin-bottom: 18px; }
+  .subtitle { font-size: 13px; }
+  .topbar button { padding-inline: 12px; }
+}
+@container (max-width: 875px) {
+  #records, tbody { display: block; }
+  thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  tbody tr { display: grid; grid-template-columns: 1fr 1fr; padding: 18px; gap: 12px 20px; }
+  tbody tr + tr { border-top: 1px solid var(--line); }
+  td, td:first-child { padding: 0; border: 0; }
+  td:first-child, td:nth-child(5) { grid-column: 1 / -1; grid-row: 1; }
+  td:first-child { padding-right: 95px; }
+  td:nth-child(5) { justify-self: end; align-self: start; }
+  td[data-label]::before { content: attr(data-label); display: block; font-size: 11px; color: var(--muted); margin-bottom: 2px; }
+  .tools { padding: 12px 14px; gap: 8px; }
+}
+@container (max-width: 495px) {
+  .tools [role="group"] { width: 100%; gap: 0; }
+  .tools button { flex: 1; padding-inline: 4px; }
+  #count { margin-left: 4px; font-size: 12px; }
+  tbody tr { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  td[data-label]::before { display: inline-block; min-width: 68px; margin-bottom: 0; font-size: 12px; }
+  td[data-label] small { display: inline; margin-left: 8px; }
+  #pagination { justify-content: space-between; padding: 12px; gap: 8px; }
+  #pagination button { padding-inline: 10px; }
+}

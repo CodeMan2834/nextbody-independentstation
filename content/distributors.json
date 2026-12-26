@@ -1,0 +1,20 @@
+{
+  "contactLabel": "Become a Distributor",
+  "eyebrow": "NEXBODY partners",
+  "title": "Become a distributor",
+  "intro": "Do you supply gyms, clinics or footwear specialists? Bring NEXBODY body assessment, gait analysis and 3D foot scanning systems to your market.",
+  "image": "/images/uploads/db659a55-d356-4c77-ba3c-278b474d4b12.png",
+  "imageAlt": "A trainer explains an assessment report to a gym member beside the NEXBODY X60.",
+  "productsLabel": "Explore the product range",
+  "application": {
+    "title": "Your application",
+    "intro": "Tell us which regions you cover, who your customers are and which products you currently distribute.",
+    "jumpLabel": "Start your application",
+    "submitLabel": "Submit Application"
+  },
+  "seo": {
+    "title": "Become a NEXBODY Distributor",
+    "description": "Apply to distribute NEXBODY X60 body assessment systems, OneScan gait analyzers and F20 3D foot scanners to gyms, clinics and footwear specialists in your region.",
+    "image": "/images/uploads/db659a55-d356-4c77-ba3c-278b474d4b12.png"
+  }
+}

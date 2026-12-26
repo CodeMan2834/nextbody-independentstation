@@ -11,6 +11,8 @@
     solutions: ['editorial', 'editorial', ['solutions']],
     'solution-type': ['settings', 'site-settings', ['typography', 'modules', 'solutionsCatalog', 'headingScale']],
     blog: ['editorial', 'editorial', ['posts']],
+    distributors: ['pages', 'distributors', ['title']],
+    social: ['settings', 'site-settings', ['socialLinks']],
     logo: ['settings', 'site-settings', ['branding']],
   };
   const expand = 'button[data-testid="expand-button"][aria-label="Expand"]';
@@ -33,7 +35,7 @@
   function waitFor(find, signal) {
     return new Promise(resolve => {
       const clock = setInterval(check, 80);
-      const timeout = setTimeout(() => finish(null), 7000);
+      const timeout = setTimeout(() => finish(null), 30000);
       function finish(result) {
         clearInterval(clock);
         clearTimeout(timeout);

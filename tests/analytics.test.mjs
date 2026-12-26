@@ -131,6 +131,24 @@ test('backup and restore preserve real rows and reject overwriting an existing d
 });
 
 
+test('website inquiry sign-in is allowlisted and returns only to the inquiry dashboard',async()=>{
+ const a=app({NODE_ENV:'production',CMS_AUTH_MODE:'github',CMS_SITE_URL:'https://nexbodyfit.com',CMS_GITHUB_CLIENT_ID:'client',CMS_GITHUB_CLIENT_SECRET:'test-secret'});
+ try{
+   const site='https://nexbodyfit.com';
+   const login=a.load('src/app/api/admin/analytics-login/route');
+   const start=await login.GET(new NextRequest(site+'/api/admin/analytics-login?target=inquiries'));
+   assert.equal(start.headers.get('location'),site+'/api/admin/auth?target=inquiries');
+   const redirect=await a.load('src/app/api/admin/auth/route').GET(new NextRequest(start.headers.get('location')));
+   assert.equal(redirect.cookies.get('nexbody-analytics-login').value,'inquiries');
+   const state=redirect.cookies.get('nexbody-cms-oauth').value;
+   let calls=0;a.setFetch(async()=>Response.json(++calls===1?{access_token:'private'}:{permissions:{push:true}}));
+   const response=await a.load('src/app/api/admin/callback/route').GET(new NextRequest(site+'/api/admin/callback?code=test&state='+state,{headers:{cookie:'nexbody-cms-oauth='+state+'; nexbody-analytics-login=inquiries'}}));
+   assert.equal(response.headers.get('location'),site+'/admin/inquiries.html');
+   const unsafe=await login.GET(new NextRequest(site+'/api/admin/analytics-login?target=https://untrusted.example'));
+   assert.equal(unsafe.headers.get('location'),site+'/api/admin/auth?target=analytics');
+ }finally{a.close();}
+});
+
 test('dashboard OAuth creates an encrypted server cookie only after repository write permission passes',async()=>{
  const a=app({CMS_AUTH_MODE:'github',CMS_SITE_URL:'https://nexbodyfit.com',CMS_GITHUB_CLIENT_ID:'client',CMS_GITHUB_CLIENT_SECRET:'test-secret'});
  try{let calls=0;a.setFetch(async()=>Response.json(++calls===1?{access_token:'only-server-sees-this'}:{permissions:{push:true}}));

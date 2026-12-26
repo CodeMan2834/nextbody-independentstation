@@ -5,6 +5,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import ts from 'typescript';
 import * as zod from 'zod';
+import * as crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const testDirectory = path.dirname(fileURLToPath(import.meta.url));
@@ -12,15 +13,18 @@ const testDirectory = path.dirname(fileURLToPath(import.meta.url));
 const inquiry = {
   fullName: 'Test Customer', email: 'customer@example.com', phone: '+12025550123',
   company: 'Test Company', country: 'Other', message: '<script>test</script>',
+  source: 'contact', inquiryType: 'Product Inquiry', businessType: 'Gym / Fitness Center',
 };
 
-function setup({ env = {}, response = { data: { id: 'test-id' }, error: null }, fail = false, analyticsFail = false } = {}) {
+function setup({ env = {}, response = { data: { id: 'test-id' }, error: null }, fail = false, analyticsFail = false, storeFail = false } = {}) {
   const calls = [];
+  const rows = new Map(), keys = [], paths = [];
   const analyticsCalls = [];
   const logs = [];
   const environment = { NODE_ENV: 'production', RESEND_API_KEY: 'test-key', EMAIL_FROM: 'NEXBODY <inquiry@example.com>', EMAIL_TO: 'sales@example.com', ...env };
   class FakeResend {
-    emails = { send: async (payload) => {
+    emails = { send: async (payload, options) => {
+      keys.push(options.idempotencyKey);
       calls.push(payload);
       if (fail) throw new Error('Network unavailable');
       return response;
@@ -44,9 +48,58 @@ function setup({ env = {}, response = { data: { id: 'test-id' }, error: null }, 
     return testModule.exports;
   }
   const email = load('src/lib/email.ts', { resend: { Resend: FakeResend }, '@/lib/site-config': { siteConfig: { contactEmail: 'current@example.com' } } });
-  const action = load('src/actions/submit-inquiry.ts', { zod, '@/lib/email': email, '@/lib/analytics/inquiry': {recordSuccessfulInquiry:async(id)=>{analyticsCalls.push(id);if(analyticsFail)throw Error("Stats database unavailable");}} });
-  return { ...action, calls, logs, analyticsCalls };
+  const action = load('src/actions/submit-inquiry.ts', {
+    zod, 'node:crypto': crypto, '@/lib/email':email, '@/lib/inquiry-options':load('src/lib/inquiry-options.ts',{}),
+    '@/lib/outreach/store.mjs': {database: () => ({close(){}})},
+    '@/lib/website-inquiries': {
+      async beginInquiry(db,id) {
+        if(storeFail) throw Error('offline');
+        if(rows.get(id)==='accepted') return true;
+        rows.set(id,'pending');
+        return false;
+      },
+      async markNotification(db,id,state){rows.set(id,state);}
+    },
+    '@/lib/analytics/inquiry': {recordSuccessfulInquiry:async(id,path)=>{analyticsCalls.push(id);paths.push(path);if(analyticsFail)throw Error("Stats database unavailable");}},
+  });
+  return { ...action, calls, logs, analyticsCalls, paths, rows, keys };
 }
+
+test('both classifications, escaped values and source are included, with one notification per unchanged submission',async()=>{
+  const app=setup(), key=crypto.randomUUID();
+  const data={...inquiry,source:'distributors',country:'Germany',inquiryType:'Distributor Partnership',businessType:'Distributor / Importer'};
+  for(let i=0;i<2;i++)assert.equal((await app.submitInquiry(data,'optional-analytics',key)).success,true);
+  assert.equal(app.calls.length,1);
+  assert.deepEqual(app.paths,['/distributors']);
+  const [id]=app.rows.keys();
+  assert.equal(app.rows.get(id),'accepted');
+  assert.equal(app.keys[0],'website-inquiry/'+id);
+  assert.ok(app.calls[0].subject.includes(id.slice(0,10).toUpperCase()));
+  for(const field of ['Inquiry Type','Business Type','Germany',data.inquiryType,data.businessType]) assert.ok(app.calls[0].html.includes(field));
+  assert.equal((await app.submitInquiry({...inquiry,inquiryType:'Technical & Integration Inquiry'},undefined,key)).success,true);
+  assert.equal(app.calls.length,2);
+  assert.ok(app.calls[1].html.includes('Technical &amp; Integration Inquiry'));
+  assert.notEqual(app.keys[0],app.keys[1]);
+  assert.equal(app.paths[1],'/contact');
+});
+
+test('only recognized types and regions can reach either channel',async()=>{
+  const app=setup();
+  for(const changes of [{source:'other'},{businessType:' '},{inquiryType:undefined},{source:'distributors'},{country:'Fake country'},{productInterest:'Other product'}]){
+    assert.equal((await app.submitInquiry({...inquiry,...changes})).success,false);
+  }
+  assert.equal(app.rows.size,0);assert.equal(app.calls.length,0);
+});
+
+test('failed notifications stay unconfirmed and database failure preserves the mailbox fallback',async()=>{
+  const failed=setup({fail:true});
+  assert.equal((await failed.submitInquiry(inquiry)).success,false);
+  assert.deepEqual([...failed.rows.values()],['failed']);
+  const fallback=setup({storeFail:true});
+  assert.equal((await fallback.submitInquiry(inquiry)).success,true);
+  assert.equal(fallback.calls.length,1);assert.equal(fallback.rows.size,0);
+  assert.ok(!fallback.logs.join('').includes(inquiry.email));
+});
 
 test('missing API key returns failure without logging customer data or sending', async () => {
   for (const mode of ['production', 'development']) {

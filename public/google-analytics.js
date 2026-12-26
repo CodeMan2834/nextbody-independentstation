@@ -54,10 +54,12 @@
     if (!link) return;
     const url = new URL(link.href, location.origin);
     if (url.origin === location.origin && products[url.pathname]) track('select_content', { content_type: 'product', item_id: products[url.pathname] });
-    else if (url.origin === location.origin && url.pathname === '/contact') track('contact_click', { contact_method: 'form' });
+    else if (url.origin === location.origin && ['/contact', '/distributors'].includes(url.pathname)) track('contact_click', { contact_method: 'form' });
     else if (url.protocol === 'mailto:') track('contact_click', { contact_method: 'email' });
   });
-  addEventListener('nexbody:inquiry-success', () => track('generate_lead', { form_name: 'contact', lead_type: 'product_inquiry' }));
+  addEventListener('nexbody:inquiry-success', () => track('generate_lead', location.pathname === '/distributors'
+    ? { form_name: 'distributors', lead_type: 'distributor_application' }
+    : { form_name: 'contact', lead_type: 'product_inquiry' }));
   addEventListener('nexbody:optional-consent', consent);
   addEventListener('nexbody:page', consent);
   addEventListener('storage', consent);

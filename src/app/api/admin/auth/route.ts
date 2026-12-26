@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { adminSettings, newState, STATE_COOKIE } from "@/lib/admin-auth";
+import { adminSettings, isDashboard, newState, STATE_COOKIE } from "@/lib/admin-auth";
 import { LOGIN_COOKIE } from "@/lib/analytics/session";
 export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
@@ -11,7 +11,7 @@ export async function GET(request: Request) {
   const response = NextResponse.redirect(url);
   response.cookies.set(STATE_COOKIE, state, { httpOnly: true, secure: true, sameSite: "lax", maxAge: 600, path: "/api/admin" });
   const target = new URL(request.url).searchParams.get("target");
-  const dashboard = target === "analytics" || target === "outreach";
+  const dashboard = isDashboard(target);
   response.cookies.set(LOGIN_COOKIE, dashboard ? target : "", { path: "/api/admin", maxAge: dashboard ? 600 : 0, httpOnly: true, secure: true, sameSite: "lax" });
   response.headers.set("Cache-Control", "no-store");
   return response;

@@ -1,6 +1,9 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 
 export const STATE_COOKIE = "nexbody-cms-oauth";
+export function isDashboard(value: string | null | undefined) {
+  return value === "analytics" || value === "outreach" || value === "inquiries";
+}
 export function adminSettings(env: NodeJS.ProcessEnv = process.env) {
   const repo = env.CMS_GITHUB_REPO || "CodeMan2834/nextbody-independentstation";
   const branch = env.CMS_GITHUB_BRANCH || "main";

@@ -31,8 +31,26 @@ function callback(fetch,environment=env){
 }
 
 test('all CMS collections validate existing content',()=>{
- for(const c of config.collections){const {data,fields}=content(c.name);assert.deepEqual(validate(data,fields,c.name),[],c.name);}
+ for(const c of config.collections)for(const f of c.files){
+   const data=JSON.parse(fs.readFileSync(new URL(f.file,root)));
+   assert.deepEqual(validate(data,f.fields,c.name),[],f.file);
+ }
  assert.equal(config.collections.length,6);
+});
+test('partner page is editable with independent SEO and an allowed navigation target',()=>{
+ const entry=config.collections.find(c=>c.name==='pages').files.find(f=>f.name==='distributors');
+ assert.equal(entry.file,'content/distributors.json');
+ const page=JSON.parse(fs.readFileSync(new URL(entry.file,root)));
+ assert.ok(page.contactLabel.trim());
+ assert.ok(validate({...page,seo:{...page.seo,title:'x'.repeat(121)}},entry.fields,'pages').length);
+ for(const field of ['title','description','image']){
+   const copy=structuredClone(page);delete copy.seo[field];
+   assert.ok(validate(copy,entry.fields,'pages').length);
+ }
+ const {fields,data}=content('settings');data.nav[0].href='/distributors#apply';
+ assert.deepEqual(validate(data,fields,'settings'),[]);
+ data.socialLinks=[{label:'YouTube',href:'https://youtube.com/@nexbody_official'}];
+ assert.deepEqual(validate(data,fields,'settings'),[]);
 });
 test('protected products cannot be removed, duplicated, renamed or demoted',()=>{
  const {data,fields}=content('products');

@@ -1,17 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
-import { adminSettings, popupHTML, STATE_COOKIE, validState } from "@/lib/admin-auth";
+import { adminSettings, isDashboard, popupHTML, STATE_COOKIE, validState } from "@/lib/admin-auth";
 import { analyticsSettings } from "@/lib/analytics/config";
 import { ADMIN_COOKIE, ADMIN_TTL, LOGIN_COOKIE, sealAdmin } from "@/lib/analytics/session";
 export const dynamic = "force-dynamic";
 export async function GET(request: NextRequest) {
   const settings = adminSettings();
   const target=request.cookies.get(LOGIN_COOKIE)?.value;
-  const dashboardLogin=target==="analytics" || target==="outreach";
+  const dashboardLogin=isDashboard(target);
   const reply = (result: { token: string; provider: string } | { message: string }, status = 200) => {
     const { nonce, html } = popupHTML(settings.origin, result);
     const response = new NextResponse(html, { status, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY", "Content-Security-Policy": `default-src 'none'; script-src 'nonce-${nonce}'; base-uri 'none'; frame-ancestors 'none'` } });
     const finalResponse = dashboardLogin
-      ? NextResponse.redirect(new URL((target==="outreach"?"/admin/outreach.html":"/admin/analytics.html") + ("token" in result ? "" : "?login=denied"), settings.origin || request.nextUrl.origin), 303)
+      ? NextResponse.redirect(new URL(`/admin/${target}.html` + ("token" in result ? "" : "?login=denied"), settings.origin || request.nextUrl.origin), 303)
       : response;
     finalResponse.cookies.set(STATE_COOKIE, "", { path: "/api/admin", maxAge: 0, httpOnly: true, secure: true, sameSite: "lax" });
     finalResponse.cookies.set(LOGIN_COOKIE, "", { path: "/api/admin", maxAge: 0, httpOnly: true, secure: true, sameSite: "lax" });

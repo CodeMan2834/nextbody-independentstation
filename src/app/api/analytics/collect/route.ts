@@ -6,7 +6,7 @@ import { rateAllowed, saveAggregateEvents } from "@/lib/analytics/db";
 import { PRODUCT_SLUGS } from "@/lib/products";
 import { SOLUTIONS, PUBLISHED_POSTS } from "@/lib/editorial";
 export const runtime="nodejs";
-const paths=new Set(['/','/about','/products','/solutions','/blog','/contact','/success','/privacy','/terms',...PRODUCT_SLUGS.map(s=>'/products/'+s),...SOLUTIONS.map(s=>'/solutions/'+s.slug),...PUBLISHED_POSTS.map(s=>'/blog/'+s.slug)]);
+const paths=new Set(['/','/about','/products','/solutions','/blog','/contact','/distributors','/success','/privacy','/terms',...PRODUCT_SLUGS.map(s=>'/products/'+s),...SOLUTIONS.map(s=>'/solutions/'+s.slug),...PUBLISHED_POSTS.map(s=>'/blog/'+s.slug)]);
 export async function POST(request:NextRequest) {
   const settings=analyticsSettings();
   const reply=(status=204)=>new NextResponse(null,{status,headers:{'Cache-Control':'no-store'}});

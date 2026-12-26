@@ -44,6 +44,6 @@ export type AggregateContext={channel:string;source:string;medium:string;campaig
 export async function saveAggregateEvents(context:AggregateContext,events:AnalyticsEvent[],now=Date.now()) {
  await database().batch(events.map(e=>({sql:"INSERT OR IGNORE INTO analytics_aggregate_events(id,at,day,channel,source,medium,campaign,device,kind,path,module,action) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",args:[e.id,now,dayAt(now),context.channel,context.source,context.medium,context.campaign,context.device,e.kind,e.path,e.module,e.action]})),"write");
 }
-export async function saveAggregateInquiry(eventId:string) {
- await saveAggregateEvents({channel:"direct",source:"not_attributed",medium:"",campaign:"",device:"unknown"},[{id:eventId,kind:"inquiry",path:"/contact",module:"contact_form",action:"accepted"}]);
+export async function saveAggregateInquiry(eventId:string, path:"/contact"|"/distributors"="/contact") {
+ await saveAggregateEvents({channel:"direct",source:"not_attributed",medium:"",campaign:"",device:"unknown"},[{id:eventId,kind:"inquiry",path,module:"contact_form",action:"accepted"}]);
 }

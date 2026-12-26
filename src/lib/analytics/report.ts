@@ -23,7 +23,7 @@ export async function report(params:URLSearchParams) {
  "SELECT path,SUM(count) pageviews"+base+" AND kind='pageview' GROUP BY path ORDER BY pageviews DESC LIMIT 100",
  "SELECT path,module,SUM(CASE WHEN kind='impression' THEN count ELSE 0 END) exposures,SUM(CASE WHEN kind='click' THEN count ELSE 0 END) clicks"+base+" AND kind IN ('impression','click') GROUP BY path,module ORDER BY clicks DESC LIMIT 100",
  "SELECT path,module,action,SUM(count) clicks"+base+" AND kind='click' GROUP BY path,module,action ORDER BY clicks DESC LIMIT 100",
- "SELECT COALESCE(SUM(CASE WHEN kind='pageview' AND path LIKE '/products/%' THEN count ELSE 0 END),0) product,COALESCE(SUM(CASE WHEN kind='pageview' AND path='/contact' THEN count ELSE 0 END),0) contact,COALESCE(SUM(CASE WHEN kind='inquiry' THEN count ELSE 0 END),0) success"+base];
+ "SELECT COALESCE(SUM(CASE WHEN kind='pageview' AND path LIKE '/products/%' THEN count ELSE 0 END),0) product,COALESCE(SUM(CASE WHEN kind='pageview' AND path IN ('/contact','/distributors') THEN count ELSE 0 END),0) contact,COALESCE(SUM(CASE WHEN kind='inquiry' THEN count ELSE 0 END),0) success"+base];
  const results=await database().batch(queries.map(sql=>({sql,args})),"read");
  const days=(range.end-range.start+1)/86400000;
  const comparison=await database().execute({sql:totals+base,args:[new Date(range.start+28800000-days*86400000).toISOString().slice(0,10),new Date(range.start+28800000-86400000).toISOString().slice(0,10),...args.slice(2)]});

@@ -167,7 +167,7 @@
                 }
               ],
               "required": false,
-              "hint": "仅填写已确认归属的官方账号；留空则不展示。"
+              "hint": "建议按 Instagram、Facebook、LinkedIn 或 YouTube 填写平台名称以显示图标。链接使用 https，清空列表可隐藏。"
             },
             {
               "name": "typography",
@@ -2644,7 +2644,7 @@
     {
       "name": "pages",
       "label": "📄 独立页面",
-      "description": "产品目录、联系页、提交成功页、隐私政策和条款。法律文案请经负责人确认后发布。",
+      "description": "管理产品目录、联系页、经销商合作、提交成功页和法律页面。法律文案请经负责人确认后发布。",
       "extension": "json",
       "format": "json",
       "create": false,
@@ -2858,6 +2858,109 @@
                 }
               ],
               "collapsed": true
+            }
+          ]
+        },
+        {
+          "name": "distributors",
+          "label": "经销商合作 · 申请表 · SEO",
+          "file": "content/distributors.json",
+          "fields": [
+            {
+              "name": "contactLabel",
+              "label": "联系页的合作入口按钮",
+              "widget": "string",
+              "hint": "显示在 /contact 的询盘表单上方，点击前往 /distributors。"
+            },
+            {
+              "name": "eyebrow",
+              "label": "引导小标题",
+              "widget": "string"
+            },
+            {
+              "name": "title",
+              "label": "经销商合作页主标题",
+              "widget": "string"
+            },
+            {
+              "name": "intro",
+              "label": "合作介绍",
+              "widget": "markdown",
+              "buttons": ["bold", "italic", "link", "bulleted-list", "numbered-list"]
+            },
+            {
+              "name": "image",
+              "label": "合作页主图",
+              "widget": "image",
+              "hint": "建议 16:9 横图，宽度至少 1200 像素。"
+            },
+            {
+              "name": "imageAlt",
+              "label": "主图替代文字",
+              "widget": "string",
+              "hint": "请用英文简述图片内容，便于使用读屏软件的访客了解画面。"
+            },
+            {
+              "name": "productsLabel",
+              "label": "产品列表标题",
+              "widget": "string",
+              "hint": "产品名称和类别与「产品管理」同步。"
+            },
+            {
+              "name": "application",
+              "label": "经销商申请表文案",
+              "widget": "object",
+              "fields": [
+                {
+                  "name": "title",
+                  "label": "表单标题",
+                  "widget": "string"
+                },
+                {
+                  "name": "intro",
+                  "label": "申请说明",
+                  "widget": "markdown",
+                  "buttons": ["bold", "italic", "link", "bulleted-list", "numbered-list"]
+                },
+                {
+                  "name": "jumpLabel",
+                  "label": "手机和平板端跳转到申请表的按钮",
+                  "widget": "string"
+                },
+                {
+                  "name": "submitLabel",
+                  "label": "提交申请按钮",
+                  "widget": "string"
+                }
+              ]
+            },
+            {
+              "name": "seo",
+              "label": "搜索引擎与社交分享",
+              "widget": "object",
+              "collapsed": true,
+              "fields": [
+                {
+                  "name": "title",
+                  "label": "独立 SEO 标题",
+                  "widget": "string",
+                  "pattern": ["^.{1,120}$", "标题请控制在 120 个字符以内"],
+                  "hint": "填写完整英文标题，建议包含 NEXBODY。系统不会另加品牌后缀。"
+                },
+                {
+                  "name": "description",
+                  "label": "页面摘要",
+                  "widget": "text",
+                  "pattern": ["^[\\s\\S]{1,400}$", "介绍请控制在 400 个字符以内"],
+                  "hint": "简述合作对象和产品，建议 150 个英文字符左右。"
+                },
+                {
+                  "name": "image",
+                  "label": "分享封面",
+                  "widget": "image",
+                  "hint": "用于社交平台的链接预览，建议 1200 × 630 像素。"
+                }
+              ]
             }
           ]
         }

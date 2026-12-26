@@ -6,7 +6,7 @@
       try { const decoded=decodeURIComponent(v.split(/[?#]/)[0]); return !decoded.startsWith('//')&&!decoded.includes('\\')&&!decoded.split('/').some(p=>p==='..'||p==='.')&&!/[\x00-\x1f]/.test(decoded); } catch { return false; }
     };
     const safeLink=v=>localPath(v)||/^#[\w-]+$/.test(v)||/^https:\/\/[a-z0-9]/i.test(v)||/^mailto:[^\s@]+@[^\s@]+\.[^\s@]+$/i.test(v);
-    const routes=new Set(['/','/products','/contact','/success','/privacy','/terms','/products/nexbody-x60','/products/onescan-gait-analysis','/products/f20-foot-scanner','/about','/solutions','/blog','/solutions/fitness-sports','/solutions/healthcare','/solutions/beauty-wellness','/solutions/orthopedic','/solutions/foot-orthotics-footwear','/solutions/rehabilitation-therapy']);
+    const routes=new Set(['/','/products','/contact','/distributors','/success','/privacy','/terms','/products/nexbody-x60','/products/onescan-gait-analysis','/products/f20-foot-scanner','/about','/solutions','/blog','/solutions/fitness-sports','/solutions/healthcare','/solutions/beauty-wellness','/solutions/orthopedic','/solutions/foot-orthotics-footwear','/solutions/rehabilitation-therapy']);
     const anchors=new Set(['workflow','products','applications','consultation','main-content','home-title','value-pillars-title','intelligence-title','case-title','industry-title','service-title','faq-title']);
     function walk(obj, defs, prefix='') {
       if(!obj||typeof obj!=='object'||Array.isArray(obj)){errors.push(prefix+'：内容格式不正确');return;}

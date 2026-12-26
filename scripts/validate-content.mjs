@@ -5,7 +5,7 @@ const require=createRequire(import.meta.url);
 const {validate}=require('../public/admin/validation.js');
 const config=JSON.parse(fs.readFileSync('public/admin/config.yml','utf8'));
 let errors=[];
-const routes=new Set(['/','/products','/contact','/success','/privacy','/terms',...JSON.parse(fs.readFileSync('content/products.json','utf8')).products.map(p=>'/products/'+p.slug)]);
+const routes=new Set(['/','/products','/contact','/distributors','/success','/privacy','/terms',...JSON.parse(fs.readFileSync('content/products.json','utf8')).products.map(p=>'/products/'+p.slug)]);
 for(const route of ['/about','/solutions','/blog',...JSON.parse(fs.readFileSync('content/editorial.json','utf8')).solutions.map(item=>'/solutions/'+item.slug)])routes.add(route);
 const editorial=JSON.parse(fs.readFileSync('content/editorial.json','utf8'));
 for(const post of editorial.posts)if(post.status==='published')routes.add('/blog/'+post.slug);

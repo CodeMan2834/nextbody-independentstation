@@ -82,7 +82,7 @@
     const link=e.target.closest('a[href]'),button=e.target.closest('button');if(!link&&!button)return;
     const element=link||button;if(element.closest('[data-analytics-toggle],.google-consent-banner,.analytics-preferences-dialog,.analytics-preferences-link'))return;
     let action='navigate';
-    if(link){const url=new URL(link.href,location.origin);if(url.protocol==='mailto:')action='email';else if(/\.(pdf|zip|docx?)(?:$|[?#])/i.test(url.pathname)||link.hasAttribute('download'))action='download';else if(url.origin!==location.origin)action=/instagram|facebook|linkedin|twitter|youtube/.test(url.hostname)?'social':'external';else if(url.pathname==='/contact')action='consultation';}
+    if(link){const url=new URL(link.href,location.origin);if(url.protocol==='mailto:')action='email';else if(/\.(pdf|zip|docx?)(?:$|[?#])/i.test(url.pathname)||link.hasAttribute('download'))action='download';else if(url.origin!==location.origin)action=/instagram|facebook|linkedin|twitter|youtube/.test(url.hostname)?'social':'external';else if(['/contact','/distributors'].includes(url.pathname))action='consultation';}
     else if(!['Open menu','Close menu'].includes(button.getAttribute('aria-label'))&&!button.getAttribute('aria-label')?.startsWith('Toggle '))return;
     const moduleId=moduleOf(element);impression(moduleId);event('click',moduleId,action);
   },true);
