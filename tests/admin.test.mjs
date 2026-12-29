@@ -31,11 +31,16 @@ function callback(fetch,environment=env){
 }
 
 test('all CMS collections validate existing content',()=>{
- for(const c of config.collections)for(const f of c.files){
-   const data=JSON.parse(fs.readFileSync(new URL(f.file,root)));
-   assert.deepEqual(validate(data,f.fields,c.name),[],f.file);
+ for(const c of config.collections){
+  const entries=Array.isArray(c.files)
+   ? c.files.map(f=>({file:f.file,fields:f.fields}))
+   : fs.readdirSync(new URL(c.folder+'/',root)).filter(name=>name.endsWith('.'+(c.extension||'md'))).map(name=>({file:c.folder+'/'+name,fields:c.fields}));
+  for(const entry of entries){
+   const data=JSON.parse(fs.readFileSync(new URL(entry.file,root)));
+   assert.deepEqual(validate(data,entry.fields,c.name),[],entry.file);
+  }
  }
- assert.equal(config.collections.length,6);
+ assert.equal(config.collections.length,7);
 });
 test('partner page is editable with independent SEO and an allowed navigation target',()=>{
  const entry=config.collections.find(c=>c.name==='pages').files.find(f=>f.name==='distributors');
@@ -150,20 +155,38 @@ test('product lookup cannot resolve inherited object properties',()=>{
 });
 
 
-test('editorial rejects duplicate articles, missing solutions, invalid status and unknown related products',()=>{
+test('editorial rejects missing solutions and unknown related products',()=>{
  const {data,fields}=content('editorial');
- for(const mutate of [d=>d.posts.push(d.posts[0]),d=>d.solutions.pop(),d=>d.solutions[0].productSlugs=['unknown'],d=>d.posts[0].status='private',d=>d.posts[0].slug='../secret']) {
+ for(const mutate of [d=>d.solutions.pop(),d=>d.solutions[0].productSlugs=['unknown']]) {
   const draft=structuredClone(data);mutate(draft);assert.ok(validate(draft,fields,'editorial').length);
  }
- const draft=structuredClone(data);draft.posts[0].status='draft';assert.deepEqual(validate(draft,fields,'editorial'),[]);
+});
+
+test('blog posts use one CMS record per slug and validate independently',()=>{
+ const collection=config.collections.find(c=>c.name==='posts');
+ assert.equal(collection.folder,'content/posts');assert.equal(collection.identifier_field,'slug');assert.equal(collection.create,true);
+ const names=fs.readdirSync(new URL('content/posts/',root)).filter(name=>name.endsWith('.json'));
+ assert.equal(names.length,10);
+ for(const name of names){
+  const post=JSON.parse(fs.readFileSync(new URL('content/posts/'+name,root)));
+  assert.equal(name,post.slug+'.json');assert.deepEqual(validate(post,collection.fields,'posts'),[]);
+ }
+});
+
+test('restored manufacturer guide matches the original topic and stays draft',()=>{
+ const post=JSON.parse(fs.readFileSync(new URL('content/posts/body-assessment-equipment-manufacturer-china.json',root)));
+ assert.equal(post.status,'draft');
+ assert.match(post.body,/^China has become a major manufacturing hub/);
+ assert.match(post.body,/Evaluate Manufacturing and R&D Capabilities/);
+ assert.doesNotMatch(post.body,/^Bioelectrical Impedance Analysis \(BIA\)/);
 });
 
 test('draft posts are excluded from published article lookup and sitemap source',()=>{
  const data=JSON.parse(fs.readFileSync(new URL('content/editorial.json',root)));
- const draft={...data.posts[0],slug:'internal-draft',status:'draft'};
- const result=load('src/lib/editorial.ts',{'../../content/editorial.json':{default:{...data,posts:[...data.posts,draft]}}});
- assert.equal(result.PUBLISHED_POSTS.some(post=>post.slug==='internal-draft'),false);
- assert.equal(result.PUBLISHED_POSTS.length,data.posts.filter(post=>post.status==='published').length);
+ const posts=JSON.parse(fs.readFileSync(new URL('content/editorial-posts.generated.json',root)));
+ const result=load('src/lib/editorial.ts',{'../../content/editorial.json':{default:data},'../../content/editorial-posts.generated.json':{default:posts}});
+ assert.equal(result.PUBLISHED_POSTS.some(post=>post.slug==='body-assessment-equipment-manufacturer-china'),false);
+ assert.equal(result.PUBLISHED_POSTS.length,posts.filter(post=>post.status==='published').length);
 });
 
 test('all configured first-level destinations and product/solution entries are present',()=>{

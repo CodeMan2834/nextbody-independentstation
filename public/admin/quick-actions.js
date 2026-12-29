@@ -10,7 +10,7 @@
     onescan: ['products', 'products', ['products'], / · onescan-gait-analysis$/],
     solutions: ['editorial', 'editorial', ['solutions']],
     'solution-type': ['settings', 'site-settings', ['typography', 'modules', 'solutionsCatalog', 'headingScale']],
-    blog: ['editorial', 'editorial', ['posts']],
+    blog: ['posts', null, []],
     distributors: ['pages', 'distributors', ['title']],
     social: ['settings', 'site-settings', ['socialLinks']],
     logo: ['settings', 'site-settings', ['branding']],
@@ -55,6 +55,10 @@
 
   async function go([collection, entry, fields, item], signal) {
     const list = '#/collections/' + collection;
+    if (!entry) {
+      if (location.hash !== list) location.hash = list;
+      return !!await waitFor(() => location.hash === list && cmsRoot().querySelector('a[href^="' + list + '/entries/"]'), signal);
+    }
     const target = list + '/entries/' + entry;
     if (location.hash !== target) {
       if (location.hash !== list) location.hash = list;
@@ -105,7 +109,7 @@
     if (!action) return;
     current?.abort();
     const route = routes[action.dataset.quick];
-    const entryHash = '#/collections/' + route[0] + '/entries/' + route[1];
+    const entryHash = route[1] ? '#/collections/' + route[0] + '/entries/' + route[1] : '#/collections/' + route[0];
     if (location.hash !== entryHash && cmsRoot().querySelector('[class*="-BackStatusChanged"]')) {
       dialog.close();
       announce('当前内容有未保存的修改。请先保存，或用编辑器左上角的返回按钮离开。', 6500);

@@ -50,3 +50,4 @@ next-env.d.ts
 *.sqlite
 .analytics/
 analytics-backup-*.json
+content/editorial-posts.generated.json

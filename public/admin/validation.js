@@ -60,9 +60,14 @@
       if(solutions.length!==expected.length||expected.some(slug=>!solutions.some(item=>item.slug===slug)))errors.push('必须保留六个解决方案及原页面标识');
       const validProducts=['nexbody-x60','onescan-gait-analysis','f20-foot-scanner'];
       for(const item of solutions)if(!Array.isArray(item.productSlugs)||!item.productSlugs.length||item.productSlugs.some(slug=>!validProducts.includes(slug)))errors.push('解决方案：请选择有效关联产品');
-      const posts=Array.isArray(data.posts)?data.posts:[];
-      for(const p of posts){if(!p||typeof p!=='object')continue;for(const match of String(p.body||'').matchAll(/!\[[^\]]*\]\(([^\s)]+)(?:\s+[^)]*)?\)/g)){if(!localPath(match[1])||!/\.(png|jpe?g|webp|gif|avif)$/i.test(match[1]))errors.push('文章配图：请上传本站 PNG/JPG/WebP 图片');}if(typeof p.body!=='string'||p.body.trim().length<100)errors.push('文章正文：至少 100 个字符');if(!/^\d{4}-\d{2}-\d{2}$/.test(p.updatedDate||'')||!Number.isFinite(Date.parse(p.updatedDate))||new Date(p.updatedDate).toISOString().slice(0,10)!==p.updatedDate)errors.push('文章更新日期：使用 YYYY-MM-DD');}
-      if(new Set(posts.map(p=>p?.slug)).size!==posts.length)errors.push('文章页面标识不可重复');
+    }
+    if(collection==='posts'){
+      if(typeof data.title!=='string'||!data.title.trim())errors.push('文章标题：请填写');
+      if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(data.slug||''))errors.push('页面标识：仅使用小写英文、数字和短横线');
+      if(!['draft','published'].includes(data.status))errors.push('发布状态：请选择草稿或已发布');
+      for(const match of String(data.body||'').matchAll(/!\[[^\]]*\]\(([^\s)]+)(?:\s+[^)]*)?\)/g))if(!localPath(match[1])||!/\.(png|jpe?g|webp|gif|avif)$/i.test(match[1]))errors.push('文章配图：请上传本站 PNG/JPG/WebP 图片');
+      if(typeof data.body!=='string'||data.body.trim().length<100)errors.push('文章正文：至少 100 个字符');
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(data.updatedDate||'')||!Number.isFinite(Date.parse(data.updatedDate))||new Date(data.updatedDate).toISOString().slice(0,10)!==data.updatedDate)errors.push('文章更新日期：使用 YYYY-MM-DD');
     }
     if(collection==='cases'){
       const ids=(Array.isArray(data.cases)?data.cases:[]).map(x=>x?.id);

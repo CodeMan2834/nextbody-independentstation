@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import "./build-editorial-posts.mjs";
 
 const children = [
   spawn(process.execPath, ["node_modules/next/dist/bin/next", "dev", "--webpack", "--hostname", "127.0.0.1", "--port", process.env.PORT || "3000"], {

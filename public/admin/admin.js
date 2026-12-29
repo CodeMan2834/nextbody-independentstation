@@ -28,9 +28,11 @@ enter.addEventListener('click',async()=>{
     await script('/admin/settings-preview.js');
     CMS.registerEventListener({name:'preSave',handler:({entry})=>{
       const collection=config.collections.find(c=>c.name===entry.get('collection'));
-      const file=collection?.files.find(f=>f.name===entry.get('slug'))||collection?.files[0];
-      if(!file)throw Error('无法识别内容栏目，请刷新后重试');
-      const errors=NEXBODY_VALIDATION.validate(entry.get('data').toJS(),file.fields,collection.name);
+      const files=collection?.files||[];
+      const file=files.find(f=>f.name===entry.get('slug'))||files[0];
+      const fields=file?.fields||collection?.fields;
+      if(!collection||!fields)throw Error('无法识别内容栏目，请刷新后重试');
+      const errors=NEXBODY_VALIDATION.validate(entry.get('data').toJS(),fields,collection.name);
       if(errors.length){notify(errors.slice(0,6).join('\n'));throw Error(errors.slice(0,6).join('；'));}
     }});
     const saved=()=>{
